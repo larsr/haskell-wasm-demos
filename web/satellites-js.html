@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Satellites (JavaScript: globe.gl + satellite.js)</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; color: #ddd; font: 13px/1.4 ui-monospace, monospace; overflow: hidden; }
+  #globe { position: absolute; inset: 0; }
+  #panel { position: absolute; top: 8px; left: 8px; background: #000a; padding: 8px 10px; border-radius: 6px; max-width: 26em; }
+  #panel select, #panel button { font: inherit; background: #222; color: #ddd; border: 1px solid #555; border-radius: 3px; }
+  #panel button.on { background: #456; }
+  #info { white-space: pre; margin-top: 6px; }
+  #error { color: #f88; white-space: pre-wrap; }
+  a { color: #8af; }
+  #credit { position: absolute; bottom: 6px; right: 8px; color: #888; font-size: 11px; }
+</style>
+</head>
+<body>
+<div id="globe"></div>
+<div id="panel">
+  <div><select id="group"></select> <button id="live" title="Download current data from CelesTrak (at most once per 2 hours)">live data</button></div>
+  <div>time: <button data-speed="1" class="on">1×</button><button data-speed="60">60×</button><button data-speed="600">600×</button><button data-speed="0">pause</button><button id="now">now</button></div>
+  <div id="info"></div>
+  <div id="error"></div>
+  <div><a href="../">Haskell version</a> · <a href="../../">lambda invaders</a> · <a href="@SOURCE@/web/satellites-js.html">source @VERSION@</a></div>
+</div>
+<div id="credit">Elements: <a href="https://celestrak.org/">CelesTrak</a> · Earth: NASA Blue Marble · globe.gl · satellite.js</div>
+<script src="lib/globe.gl.min.js"></script>
+<script type="importmap">{ "imports": { "satellite.js": "./lib/satellite.js/index.js" } }</script>
+<script type="module">
+import * as sat from 'satellite.js';
+import { groups, snapshot, live, age } from '../satellites-data.js';
+
+const dataUrl = new URL('../data/', document.baseURI);
+const earthRadius = 6371.0; // km; globe.gl's unit of altitude is the globe's radius
+const $ = (id) => document.getElementById(id);
+
+// Simulated time: real time, sped up or stopped by the buttons.
+let speed = 1, simAnchor = Date.now(), realAnchor = performance.now();
+const simNow = () => new Date(simAnchor + (performance.now() - realAnchor) * speed);
+for (const b of document.querySelectorAll('[data-speed]')) {
+  b.onclick = () => {
+    simAnchor = simNow().valueOf(); realAnchor = performance.now(); speed = Number(b.dataset.speed);
+    for (const o of document.querySelectorAll('[data-speed]')) o.classList.toggle('on', o === b);
+  };
+}
+$('now').onclick = () => { simAnchor = Date.now(); realAnchor = performance.now(); };
+
+const globe = Globe()($('globe'))
+  .globeImageUrl(new URL('earth.jpg', dataUrl).href)
+  .backgroundColor('#000')
+  .showAtmosphere(true)
+  .particlesList((d) => d.points)
+  .particleLat('lat').particleLng('lng').particleAltitude('alt')
+  .particlesSize(2).particlesSizeAttenuation(false)
+  .particlesColor('color')
+  .pathPoints('points').pathPointLat(0).pathPointLng(1).pathPointAlt(2)
+  .pathColor('color').pathStroke(1.5).pathResolution(1).pathTransitionDuration(0)
+  .enablePointerInteraction(false);
+globe.pointOfView({ altitude: 3.5 });
+
+// The satellites: name, satrec, and the particle object globe.gl draws.
+let sats = [], dataTime = null, dataSource = '', selected = null;
+
+function geodetic(position, gmst) {
+  const g = sat.eciToGeodetic(position, gmst);
+  return [sat.degreesLat(g.latitude), sat.degreesLong(g.longitude), g.height / earthRadius];
+}
+
+async function load(fetcher) {
+  $('error').textContent = '';
+  try {
+    const { records, source, time } = await fetcher();
+    sats = records.map((o) => ({ name: o.OBJECT_NAME, id: o.NORAD_CAT_ID, satrec: sat.json2satrec(o), particle: { lat: 0, lng: 0, alt: -1 } }));
+    dataTime = time; dataSource = source; selected = null;
+    globe.particlesData([{ points: sats.map((s) => s.particle), color: '#ffd24a' }]);
+    globe.pathsData([]);
+  } catch (e) {
+    $('error').textContent = String(e.message || e);
+  }
+}
+
+for (const [g, label] of Object.entries(groups)) $('group').add(new Option(label, g));
+$('group').value = 'active';
+$('group').onchange = () => load(() => snapshot(dataUrl, $('group').value));
+$('live').onclick = () => load(() => live($('group').value));
+
+// Orbit (one revolution, turned by the current GMST) and ground track (each
+// point turned by the GMST of its own time) of the selected satellite.
+function trajectories(s, now) {
+  const periodMin = (2 * Math.PI) / s.satrec.no;
+  const gmstNow = sat.gstime(now);
+  const orbit = [], track = [];
+  for (let k = 0; k <= 180; k++) {
+    const t = new Date(now.valueOf() + (k / 180) * periodMin * 60000);
+    const pv = sat.propagate(s.satrec, t);
+    if (!pv || !pv.position) continue;
+    orbit.push(geodetic(pv.position, gmstNow));
+    const [lat, lng] = geodetic(pv.position, sat.gstime(t));
+    track.push([lat, lng, 0.002]);
+  }
+  return [{ points: orbit, color: '#6cf' }, { points: track, color: '#f84' }];
+}
+
+// Click: the satellite drawn nearest to the pointer.
+$('globe').addEventListener('click', (ev) => {
+  let best = null, bestD = 12 * 12;
+  for (const s of sats) {
+    const p = s.particle;
+    if (p.alt < 0) continue;
+    const c = globe.getScreenCoords(p.lat, p.lng, p.alt);
+    const d = (c.x - ev.clientX) ** 2 + (c.y - ev.clientY) ** 2;
+    if (d < bestD) { bestD = d; best = s; }
+  }
+  selected = best;
+  if (!best) globe.pathsData([]);
+});
+
+// Frame timings: propagation, and globe.gl's own update, averaged.
+let propMs = 0, drawMs = 0, frameMs = 0, last = performance.now(), frames = 0, shown = '';
+function frame() {
+  const t0 = performance.now();
+  const now = simNow();
+  const gmst = sat.gstime(now);
+  let errors = 0;
+  for (const s of sats) {
+    const pv = sat.propagate(s.satrec, now);
+    if (pv && pv.position) {
+      const [lat, lng, alt] = geodetic(pv.position, gmst);
+      s.particle.lat = lat; s.particle.lng = lng; s.particle.alt = alt;
+    } else { s.particle.alt = -1; errors++; }
+  }
+  const t1 = performance.now();
+  globe.particlesData(globe.particlesData().slice()); // tell globe.gl the positions changed
+  if (selected) globe.pathsData(trajectories(selected, now));
+  const t2 = performance.now();
+  propMs += t1 - t0; drawMs += t2 - t1; frameMs += t0 - last; last = t0; frames++;
+  if (frames === 30) {
+    shown = `propagate ${(propMs / frames).toFixed(2)} ms, globe.gl update ${(drawMs / frames).toFixed(2)} ms\n` +
+            `frame interval ${(frameMs / frames).toFixed(1)} ms`;
+    propMs = drawMs = frameMs = 0; frames = 0;
+  }
+  const sel = selected ? `\nselected: ${selected.name} (${selected.id})\n` +
+    `  height ${(selected.particle.alt * earthRadius).toFixed(0)} km, period ${(2 * Math.PI / selected.satrec.no).toFixed(1)} min` : '\nclick a satellite to see its orbit';
+  $('info').textContent = `${sats.length} objects, ${errors} not computable\n` +
+    `time ${now.toISOString().slice(0, 19)}Z\n` +
+    (dataTime ? `data: ${dataSource}, ${age(dataTime, new Date())}\n` : '') + shown + sel;
+  requestAnimationFrame(frame);
+}
+
+await load(() => snapshot(dataUrl, 'active'));
+window.satellitesReady = true;
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

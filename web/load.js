@@ -25,5 +25,5 @@ export async function run(name) {
   Object.assign(exports, instance.exports);
 
   wasi.initialize(instance); // starts Haskell's runtime
-  instance.exports.main();   // runs main in Main.hs
+  await instance.exports.main(); // runs main in Main.hs
 }

@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Satellites in Haskell</title>
+<meta name="viewport" content="width=device-width, user-scalable=no">
+<style>
+  html, body { height: 100%; margin: 0; background: #000; overflow: hidden; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  #panel { position: fixed; left: .6em; top: .4em; font: 13px monospace; color: #ccc; }
+  #panel select, #panel button { font: inherit; background: #222; color: #ddd; border: 1px solid #555; border-radius: 3px; }
+  #panel button.on { background: #456; }
+  #info { white-space: pre; pointer-events: none; margin-top: .4em; }
+  #error { color: #f88; white-space: pre-wrap; }
+  #about { position: fixed; right: .6em; bottom: .4em; z-index: 1; font: 12px monospace; color: #777; }
+  #about a { color: inherit; }
+</style>
+</head>
+<body>
+<div id="panel">
+  <div><select id="group"></select> <button id="live" title="Download current data from CelesTrak (at most once per 2 hours)">live data</button></div>
+  <div>time: <button data-speed="1" class="on">1×</button><button data-speed="60">60×</button><button data-speed="600">600×</button><button data-speed="0">pause</button><button id="now">now</button></div>
+  <div id="error"></div>
+  <div id="info">loading…</div>
+</div>
+<!-- The Dockerfile fills in @SOURCE@ and @VERSION@. -->
+<div id="about">
+  elements: <a href="https://celestrak.org/">CelesTrak</a> · Earth: NASA ·
+  <a href="js/">JavaScript version</a> ·
+  <a href="@SOURCE@/satellites/Main.hs">source @VERSION@</a> ·
+  <a href="../">lambda invaders</a>
+</div>
+<script type="module">
+// The page's side of the Haskell program (see the foreign imports in
+// Main.hs): data, names, and the mouse and buttons. Everything else, from
+// SGP4 to drawing, is Haskell.
+import { run } from "../load.js";
+import { groups, snapshot, live, age, ommNumbers, ommFields } from "./satellites-data.js";
+
+const params = new URLSearchParams(location.search);
+const group = groups[params.get('group')] ? params.get('group') : 'active';
+const $ = (id) => document.getElementById(id);
+
+for (const [g, label] of Object.entries(groups)) $('group').add(new Option(label, g));
+$('group').value = group;
+const reload = (extra) => { location.search = new URLSearchParams({ ...Object.fromEntries(params), group: $('group').value, ...extra }).toString(); };
+$('group').onchange = () => { params.delete('live'); reload({}); };
+$('live').onclick = () => reload({ live: '1' });
+if (params.get('live')) $('live').classList.add('on');
+
+const input = { dx: 0, dy: 0, wheel: 0, clickX: -1, clickY: -1, speed: 1, now: 0, down: null };
+for (const b of document.querySelectorAll('[data-speed]')) {
+  b.onclick = () => {
+    input.speed = Number(b.dataset.speed);
+    for (const o of document.querySelectorAll('[data-speed]')) o.classList.toggle('on', o === b);
+  };
+}
+$('now').onclick = () => { input.now = 1; };
+// Milliseconds per frame for computing positions: ?budget=all computes every
+// satellite every frame (for measuring).
+const budget = params.get('budget') === 'all' ? Infinity : Number(params.get('budget') || 4);
+
+let records = [], dataInfo = '';
+window.satellitePage = {
+  async load() {
+    let data;
+    try {
+      data = params.get('live') ? await live(group) : await snapshot(new URL('data/', document.baseURI), group);
+    } catch (e) {
+      $('error').textContent = `${e.message || e}\nshowing the snapshot instead`;
+      data = await snapshot(new URL('data/', document.baseURI), group);
+    }
+    records = data.records;
+    dataInfo = `${data.source}, ${age(data.time)}`;
+    return records.length;
+  },
+  fill(numbers) {
+    records.forEach((o, i) => numbers.set(ommNumbers(o), i * ommFields));
+  },
+  name: (i) => `${records[i].OBJECT_NAME} (${records[i].NORAD_CAT_ID})`,
+  source: () => dataInfo,
+  poll(a) {
+    const c = document.querySelector('canvas');
+    a[0] = input.dx; a[1] = input.dy; a[2] = input.wheel; a[3] = input.clickX; a[4] = input.clickY;
+    a[5] = c ? c.clientWidth : 1; a[6] = c ? c.clientHeight : 1;
+    a[7] = input.speed; a[8] = input.now; a[9] = budget; a[10] = Date.now();
+    input.dx = input.dy = input.wheel = input.now = 0; input.clickX = input.clickY = -1;
+  },
+};
+
+// Dragging turns the globe; a press without moving is a click.
+addEventListener('pointerdown', (e) => {
+  if (e.target.tagName !== 'CANVAS') return;
+  input.down = { x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY };
+});
+addEventListener('pointermove', (e) => {
+  const d = input.down;
+  if (!d) return;
+  input.dx += e.clientX - d.x; input.dy += e.clientY - d.y; d.x = e.clientX; d.y = e.clientY;
+});
+addEventListener('pointerup', (e) => {
+  const d = input.down;
+  input.down = null;
+  if (d && Math.hypot(e.clientX - d.startX, e.clientY - d.startY) < 5) { input.clickX = e.clientX; input.clickY = e.clientY; }
+});
+addEventListener('wheel', (e) => { input.wheel += e.deltaY; e.preventDefault(); }, { passive: false });
+
+try {
+  await run("satellites");
+} catch (e) {
+  $('error').textContent = String(e.message || e);
+}
+</script>
+</body>
+</html>
