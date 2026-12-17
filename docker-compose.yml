@@ -1,6 +1,11 @@
 services:
-  square:
-    build: .
+  demos:
+    build:
+      context: .
+      args:
+        # Run as  REVISION=$(git rev-parse HEAD) docker compose up --build
+        # to make the "source" links point at the commit you built.
+        REVISION: ${REVISION:-main}
     ports:
       # Only reachable from the computer itself, so use a tunnel from elsewhere.
       - "127.0.0.1:8080:80"

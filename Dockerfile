@@ -1,4 +1,4 @@
-# Stage 1: install GHC for WebAssembly and compile Main.hs.
+# Stage 1: install GHC for WebAssembly and compile the programs.
 FROM ubuntu:26.04 AS build
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -19,19 +19,42 @@ RUN . /root/.ghc-wasm/env \
  && npm install --prefix /wasi @bjorn3/browser_wasi_shim@0.4.2
 
 WORKDIR /src
-COPY Main.hs .
+COPY square/Main.hs square/Main.hs
+COPY invaders/Main.hs invaders/Main.hs
 
+# For each program:
 # 1. Compile to a library (no main of its own) that exports "main".
-# 2. Collect the JavaScript pieces from Main.hs in square.js.
+# 2. Collect the JavaScript pieces from Main.hs in NAME.js.
 RUN . /root/.ghc-wasm/env \
- && mkdir /site \
- && wasm32-wasi-ghc -O2 -Wall Main.hs -o /site/square.wasm \
-      -no-hs-main -optl-mexec-model=reactor -optl-Wl,--export=main \
- && "$(wasm32-wasi-ghc --print-libdir)/post-link.mjs" \
-      -i /site/square.wasm -o /site/square.js \
- && cp -r /wasi/node_modules/@bjorn3/browser_wasi_shim/dist /site/wasi
+ && mkdir -p /out \
+ && for p in square invaders; do \
+      wasm32-wasi-ghc -O2 -Wall -outputdir /tmp/$p $p/Main.hs -o /out/$p.wasm \
+        -no-hs-main -optl-mexec-model=reactor -optl-Wl,--export=main \
+      && "$(wasm32-wasi-ghc --print-libdir)/post-link.mjs" -i /out/$p.wasm -o /out/$p.js \
+      || exit 1; \
+    done
 
-# Stage 2: a small web server with only the finished files.
+# The site: the game at the top, the square in square/.
+COPY web /web
+# Where the pages' "source" links point: the repository and the commit that
+# was built. CI passes the commit; a local build links to the main branch.
+ARG REPO_URL=https://github.com/larsr/haskell-wasm-demos
+ARG REVISION=main
+RUN mkdir -p /site/square \
+ && cp -r /wasi/node_modules/@bjorn3/browser_wasi_shim/dist /site/wasi \
+ && cp /web/load.js /site/ \
+ && cp /out/invaders.wasm /out/invaders.js /site/ \
+ && cp /out/square.wasm /out/square.js /site/square/ \
+ && version=$(echo "$REVISION" | cut -c1-7) \
+ && for page in invaders:index.html square:square/index.html; do \
+      sed -e "s|@SOURCE@|$REPO_URL/blob/$REVISION|g" -e "s|@VERSION@|$version|g" \
+        "/web/${page%%:*}.html" > "/site/${page#*:}" || exit 1; \
+    done
+
+# Stage 2: only the finished files. CI publishes these to GitHub Pages.
+FROM scratch AS site
+COPY --from=build /site /
+
+# Stage 3 (the default): a small web server with the finished files.
 FROM nginx:alpine
-COPY --from=build /site /usr/share/nginx/html
-COPY web/index.html /usr/share/nginx/html/index.html
+COPY --from=site / /usr/share/nginx/html
