@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rotating square in Haskell</title>
+<meta name="viewport" content="width=device-width">
+<style>
+  html, body { height: 100%; margin: 0; background: #1240e0; }
+  canvas { display: block; width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+<script type="module">
+// Made by the Dockerfile: square.js holds the JavaScript pieces from Main.hs,
+// and wasi/ is a library that stands in for an operating system.
+import haskellImports from "./square.js";
+import { WASI, File, OpenFile, ConsoleStdout } from "./wasi/index.js";
+
+// Haskell's runtime expects stdin, stdout and stderr. Output goes to the console.
+const wasi = new WASI([], [], [
+  new OpenFile(new File([])),
+  ConsoleStdout.lineBuffered((line) => console.log(line)),
+  ConsoleStdout.lineBuffered((line) => console.error(line)),
+]);
+
+// The imports need the program's exports, which exist only after loading.
+// So they are given an empty object, which is filled in afterwards.
+const exports = {};
+const { instance } = await WebAssembly.instantiateStreaming(fetch("square.wasm"), {
+  ghc_wasm_jsffi: haskellImports(exports),
+  wasi_snapshot_preview1: wasi.wasiImport,
+});
+Object.assign(exports, instance.exports);
+
+wasi.initialize(instance); // starts Haskell's runtime
+instance.exports.main();   // runs main in Main.hs
+</script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+services:
+  square:
+    build: .
+    ports:
+      # Only reachable from the computer itself, so use a tunnel from elsewhere.
+      - "127.0.0.1:8080:80"
