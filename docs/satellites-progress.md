@@ -2,6 +2,53 @@
 
 Newest first. Plan: [satellites-plan.md](satellites-plan.md).
 
+## 17:55 UTC — Both versions run; first benchmarks (on test data)
+
+**The Haskell version works** (`satellites/Main.hs` + `Sgp4.hs`, only `base`): textured Earth
+with day and night from the Sun's position, all satellites coloured by kind of orbit, drag
+to turn, wheel to zoom, click a satellite for its orbit (blue) and ground track (orange),
+name, height, period, position; time at 1×, 60×, 600×; group menu; live data button.
+Every satellite gets an exact SGP4 position in turn, as many as fit in 4 ms per frame; in
+between the graphics card moves each one on along its velocity (a few frames at most).
+
+**The JavaScript version works too** (globe.gl + satellite.js, `/satellites/js/`), and the
+Dockerfile builds both. All of this is committed locally on a branch `satellites`; nothing
+is pushed.
+
+**Benchmark, propagation only**, all implementations on the same input (13 200 satellites
+made from Vallado's test elements, which are heavy on deep-space orbits; the real catalogue
+comes after 19:00), 100 time steps, median of 3 runs, AMD EPYC 9554:
+
+| Implementation | ns per propagation |
+|---|---:|
+| Rust `sgp4` 2.4, native | 373 |
+| C++ (Vallado's reference), native g++ -O2 | 404 |
+| Rust `sgp4` 2.4 → wasm, Node 22 | 441 |
+| C++ → wasm (clang, wasi-sdk), Node 22 | 452 |
+| satellite.js's own C++ → wasm (Emscripten), 1 thread | 466 |
+| **Haskell → native, GHC 9.12 -O2** | **777** |
+| **Haskell → wasm, GHC 9.14 -O2, Node 22** | **796** |
+| satellite.js, plain JavaScript | 932 |
+| satellite.js's C++ → wasm, 4 threads | 227 |
+
+So Haskell compiled to WebAssembly is about 1.8× slower than C++ or Rust compiled to
+WebAssembly, and a bit faster than satellite.js's JavaScript. Remarkably, GHC's wasm code is
+as fast as GHC's native x86 code; C and Rust lose ~10–20% going to wasm.
+All implementations agree to well under a millimetre where they compute the same thing (Rust's
+crate rejects fewer odd orbits, so its error count and checksum differ).
+
+**Two things learned about GHC's WebAssembly output:**
+- *Laziness costs much more in wasm.* The first, lazy, Sgp4.hs took 1 970 ns per call in
+  wasm, 2.4× slower than native. `{-# LANGUAGE Strict #-}` on that one module brought wasm
+  to 800 ns (native barely changed) with identical numbers.
+- *Inlining can explode code size.* The first build of Main.hs was 5.9 MB of wasm; GHC
+  inlined the per-frame function into main, which multiplied its code. One `NOINLINE` brought
+  it to 2.8 MB (Lambda Invaders is 2.2 MB).
+
+**Next:** at ~19:05 UTC fetch the real catalogue once (active, stations, visual, gnss), commit
+it, rerun the benchmarks on it, check every satellite against satellite.js, and measure whole
+frames in a browser.
+
 ## 17:20 UTC — Spike works; SGP4 and SDP4 in Haskell pass all of Vallado's test cases
 
 **Milestone 0, spike: done.** Haskell allocates memory with `mallocBytes`, writes 16 000

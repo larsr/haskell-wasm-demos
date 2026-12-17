@@ -38,7 +38,7 @@ const dates = [];
 for (let s = 0; s < steps; s++) dates.push(new Date(Math.round((jd0 + s * stepDays - 2440587.5) * 86400000)));
 for (const [name, make] of [
   ['satellite.js BulkPropagator (C++ wasm, 1 thread)', () => sat.createSingleThreadRuntime()],
-  [`satellite.js BulkPropagator (C++ wasm, ${threadsS || 4} threads)`, () => sat.createMultiThreadRuntime({ threads: Number(threadsS || 4) })],
+  [`satellite.js BulkPropagator (C++ wasm, ${threadsS || 4} threads)`, () => sat.createMultiThreadRuntime({ threadsCount: Number(threadsS || 4) })],
 ]) {
   const runtime = await make();
   t0 = performance.now();
@@ -50,12 +50,10 @@ for (const [name, make] of [
   t1 = performance.now();
   await propagator.run();
   t2 = performance.now();
-  const raw = propagator.getRawOutput().eci;
-  const position = raw.position ?? raw[0] ?? raw;
+  const { position, error } = propagator.getRawOutput().eci;
   let sum = 0, bad = 0;
   for (let i = 0; i < satrecs.length * steps; i++) {
-    const x = position[3 * i], y = position[3 * i + 1], z = position[3 * i + 2];
-    if (Number.isFinite(x)) sum += x + y + z; else bad++;
+    if (error[i] === 0) sum += position[3 * i] + position[3 * i + 1] + position[3 * i + 2]; else bad++;
   }
   report(name, t1 - t0, t2 - t1, satrecs.length * steps, sum, bad);
   propagator.dispose();
