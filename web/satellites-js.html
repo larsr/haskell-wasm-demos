@@ -53,15 +53,25 @@ const globe = Globe()($('globe'))
   .showAtmosphere(true)
   .particlesList((d) => d.points)
   .particleLat('lat').particleLng('lng').particleAltitude('alt')
-  .particlesSize(2).particlesSizeAttenuation(false)
+  .particlesSize(2.5).particlesSizeAttenuation(false)
   .particlesColor('color')
-  .pathPoints('points').pathPointLat(0).pathPointLng(1).pathPointAlt(2)
+  .pathPoints('points') // each point is [lat, lng, altitude], globe.gl's default
   .pathColor('color').pathStroke(1.5).pathResolution(1).pathTransitionDuration(0)
   .enablePointerInteraction(false);
 globe.pointOfView({ altitude: 3.5 });
 
 // The satellites: name, satrec, and the particle object globe.gl draws.
-let sats = [], dataTime = null, dataSource = '', selected = null;
+let sats = [], dataTime = null, dataSource = '', selected = null, loadMs = 0;
+
+// Colour by kind of orbit, as in the Haskell version.
+function orbitColour(satrec) {
+  const period = (2 * Math.PI) / satrec.no;
+  if (satrec.ecco > 0.25) return '#73d9ff'; // very elliptical
+  if (period < 225) return '#ffd14d'; // low Earth orbit
+  if (period < 1300) return '#73ff73'; // medium (navigation)
+  if (period < 1600) return '#ff73d9'; // geosynchronous
+  return '#b3b3b3';
+}
 
 function geodetic(position, gmst) {
   const g = sat.eciToGeodetic(position, gmst);
@@ -72,9 +82,17 @@ async function load(fetcher) {
   $('error').textContent = '';
   try {
     const { records, source, time } = await fetcher();
+    const started = performance.now();
     sats = records.map((o) => ({ name: o.OBJECT_NAME, id: o.NORAD_CAT_ID, satrec: sat.json2satrec(o), particle: { lat: 0, lng: 0, alt: -1 } }));
+    loadMs = performance.now() - started;
     dataTime = time; dataSource = source; selected = null;
-    globe.particlesData([{ points: sats.map((s) => s.particle), color: '#ffd24a' }]);
+    const sets = new Map();
+    for (const s of sats) {
+      const c = orbitColour(s.satrec);
+      if (!sets.has(c)) sets.set(c, { points: [], color: c });
+      sets.get(c).points.push(s.particle);
+    }
+    globe.particlesData([...sets.values()]);
     globe.pathsData([]);
   } catch (e) {
     $('error').textContent = String(e.message || e);
@@ -118,6 +136,7 @@ $('globe').addEventListener('click', (ev) => {
 });
 
 // Frame timings: propagation, and globe.gl's own update, averaged.
+let pathsOf = null, pathsAt = 0;
 let propMs = 0, drawMs = 0, frameMs = 0, last = performance.now(), frames = 0, shown = '';
 function frame() {
   const t0 = performance.now();
@@ -133,19 +152,31 @@ function frame() {
   }
   const t1 = performance.now();
   globe.particlesData(globe.particlesData().slice()); // tell globe.gl the positions changed
-  if (selected) globe.pathsData(trajectories(selected, now));
+  // globe.gl rebuilds paths when given new ones, so they are renewed only
+  // when the selection changes or twice a second.
+  if (selected && (selected !== pathsOf || t0 - pathsAt > 500)) {
+    globe.pathsData(trajectories(selected, now)); pathsOf = selected; pathsAt = t0;
+  }
   const t2 = performance.now();
   propMs += t1 - t0; drawMs += t2 - t1; frameMs += t0 - last; last = t0; frames++;
+  // The same lines as the Haskell version shows.
   if (frames === 30) {
-    shown = `propagate ${(propMs / frames).toFixed(2)} ms, globe.gl update ${(drawMs / frames).toFixed(2)} ms\n` +
-            `frame interval ${(frameMs / frames).toFixed(1)} ms`;
+    shown = `${sats.length} objects (${errors} cannot be computed now)\n` +
+            (dataTime ? `data: ${dataSource}, ${age(dataTime, new Date())}\n` : '') +
+            `frame interval ${(frameMs / frames).toFixed(1)} ms\n` +
+            `positions: ${sats.length} per frame in ${(propMs / frames).toFixed(2)} ms\n` +
+            `all JavaScript work ${((propMs + drawMs) / frames).toFixed(2)} ms per frame\n` +
+            `loading: ${loadMs.toFixed(0)} ms\n`;
     propMs = drawMs = frameMs = 0; frames = 0;
   }
-  const sel = selected ? `\nselected: ${selected.name} (${selected.id})\n` +
-    `  height ${(selected.particle.alt * earthRadius).toFixed(0)} km, period ${(2 * Math.PI / selected.satrec.no).toFixed(1)} min` : '\nclick a satellite to see its orbit';
-  $('info').textContent = `${sats.length} objects, ${errors} not computable\n` +
-    `time ${now.toISOString().slice(0, 19)}Z\n` +
-    (dataTime ? `data: ${dataSource}, ${age(dataTime, new Date())}\n` : '') + shown + sel;
+  let sel = 'click a satellite to see its orbit';
+  if (selected) {
+    const p = selected.particle;
+    sel = `${selected.name} (${selected.id})\n` +
+      `  height ${(p.alt * earthRadius).toFixed(0)} km, period ${(2 * Math.PI / selected.satrec.no).toFixed(1)} min\n` +
+      `  latitude ${p.lat.toFixed(2)}°, longitude ${p.lng.toFixed(2)}°`;
+  }
+  $('info').textContent = `${now.toISOString().slice(0, 19).replace('T', ' ')} UTC\n` + shown + sel;
   requestAnimationFrame(frame);
 }
 

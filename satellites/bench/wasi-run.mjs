@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { WASI } from 'node:wasi';
 import { argv } from 'node:process';
 
-const wasi = new WASI({ version: 'preview1', args: argv.slice(2), preopens: { '/': '/' } });
+const wasi = new WASI({ version: 'preview1', args: argv.slice(2), env: process.env, preopens: { '/': '/' } });
 const module = await WebAssembly.compile(await readFile(argv[2]));
 const instance = await WebAssembly.instantiate(module, wasi.getImportObject());
 wasi.start(instance);

@@ -1,16 +1,25 @@
 # Haskell in the browser, compiled to WebAssembly
 
-Two small programs written in Haskell, compiled with GHC's WebAssembly backend
+Three programs written in Haskell, compiled with GHC's WebAssembly backend
 and drawn on an HTML canvas:
 
 - [`invaders/Main.hs`](invaders/Main.hs): **Lambda Invaders**, a fixed shooter
   in the style of the 1978 arcade games, with its own pixel art.
   Arrows or A/D move, Space fires, M mutes. On a touch screen the left, middle
   and right of the screen move left, fire and move right.
+- [`satellites/`](satellites/): **satellites** on a 3D globe. Orbital elements
+  from [CelesTrak](https://celestrak.org/), positions from SGP4 written in Haskell
+  ([`Sgp4.hs`](satellites/Sgp4.hs), checked against Vallado's test cases), drawn
+  with WebGL2 called from Haskell ([`Main.hs`](satellites/Main.hs)). Drag to turn,
+  wheel to zoom, click a satellite for its orbit and ground track. A JavaScript
+  version built on globe.gl and satellite.js is at `satellites/js/` for comparison,
+  and [`satellites/bench/`](satellites/bench/) compares the speed of SGP4 in Haskell,
+  C++, Rust and JavaScript, natively and as WebAssembly.
 - [`square/Main.hs`](square/Main.hs): a rotating square.
 
 Play them at <https://larsr.github.io/haskell-wasm-demos/> (the square is at
-[`square/`](https://larsr.github.io/haskell-wasm-demos/square/)). The "source"
+[`square/`](https://larsr.github.io/haskell-wasm-demos/square/), the satellites at
+[`satellites/`](https://larsr.github.io/haskell-wasm-demos/satellites/)). The "source"
 link in the corner of each page goes to the code of the commit it was built from.
 
 ## Run it locally
@@ -30,7 +39,7 @@ Then open <http://localhost:8080/>.
 
 ## How it fits together
 
-- `Dockerfile` installs GHC for WebAssembly, compiles both programs, and puts
+- `Dockerfile` installs GHC for WebAssembly, compiles the programs, and puts
   the site together. Its `site` stage holds only the finished files; the last
   stage serves them with nginx.
 - `web/` holds the pages and `load.js`, which starts a compiled program.

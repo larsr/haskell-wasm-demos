@@ -244,8 +244,8 @@ foreign import javascript unsafe "window.satellitePage.source()" dataSourceJS ::
 -- 0, 1 drag in pixels; 2 wheel; 3, 4 click position (-1 if none) and
 -- 5, 6 canvas size, in CSS pixels; 7 speed of time; 8 1 if "now" was
 -- pressed; 9 milliseconds per frame for computing positions; 10 the time
--- now (milliseconds since 1970).
-foreign import javascript unsafe "window.satellitePage.poll(new Float64Array(__exports.memory.buffer, $1, 11))"
+-- now (milliseconds since 1970); 11 screen pixels per CSS pixel.
+foreign import javascript unsafe "window.satellitePage.poll(new Float64Array(__exports.memory.buffer, $1, 12))"
   pollInput :: Ptr Double -> IO ()
 
 -- | Shows a text, with @TIME@ replaced by the given Julian date as UTC.
@@ -466,13 +466,13 @@ clockJd c ms = anchorJd c + (ms - anchorMs c) * speed c / 86400000
 
 -- | What the user did since the last frame (see 'pollInput').
 data Input = Input
-  { dragX, dragY, wheel, clickX, clickY, cssWidth, cssHeight, newSpeed, resetNow, budgetMs, unixMs :: !Double }
+  { dragX, dragY, wheel, clickX, clickY, cssWidth, cssHeight, newSpeed, resetNow, budgetMs, unixMs, pixelRatio :: !Double }
 
 readInput :: Ptr Double -> IO Input
 readInput p = do
   pollInput p
   let at = peekElemOff p
-  Input <$> at 0 <*> at 1 <*> at 2 <*> at 3 <*> at 4 <*> at 5 <*> at 6 <*> at 7 <*> at 8 <*> at 9 <*> at 10
+  Input <$> at 0 <*> at 1 <*> at 2 <*> at 3 <*> at 4 <*> at 5 <*> at 6 <*> at 7 <*> at 8 <*> at 9 <*> at 10 <*> at 11
 
 -- | Running sums for the timings shown, over 30 frames.
 data Stats = Stats
@@ -546,7 +546,7 @@ main = do
   n <- loadElements
   numbers <- mallocBytes (max 1 n * 9 * 8) :: IO (Ptr Double)
   fillElements numbers (n * 9)
-  input <- mallocBytes (11 * 8) :: IO (Ptr Double)
+  input <- mallocBytes (12 * 8) :: IO (Ptr Double)
   start <- readInput input
   started <- now
   made <- mapM (readElements numbers) [0 .. n - 1]
@@ -648,8 +648,12 @@ frame Scene {..} frameMs = do
 
   Camera yw pt dist <- readIORef camera
   let eye = V3 (dist * cos pt * cos yw) (dist * cos pt * sin yw) (dist * sin pt)
+      -- 45° across the narrower side, so that a phone held upright sees the
+      -- whole Earth too.
+      aspect = cssWidth / cssHeight
+      fovy = if aspect >= 1 then pi / 4 else 2 * atan (tan (pi / 8) / aspect)
       viewProjection =
-        perspective (pi / 4) (cssWidth / cssHeight) (dist * 0.05) (dist + 60000) `mul` lookAt eye (V3 0 0 0) (V3 0 0 1)
+        perspective fovy aspect (dist * 0.05) (dist + 60000) `mul` lookAt eye (V3 0 0 0) (V3 0 0 1)
       temeToScreen = viewProjection `mul` unturn gmst
       setMatrix u m = do
         forM_ (zip [0 ..] m) \(k, v) -> pokeElemOff matrix k (double2Float v)
@@ -673,7 +677,7 @@ frame Scene {..} frameMs = do
   uniform1 gl uNow tNow
   bindVertexArray gl satelliteArray
   bufferData gl satelliteBuffer buffer (n * stride * 4)
-  uniform1 gl uSize 3
+  uniform1 gl uSize (2.5 * pixelRatio)
   uniform4 gl uHighlight 0 0 0 0
   drawArrays gl points 0 n
 
@@ -681,7 +685,7 @@ frame Scene {..} frameMs = do
   selInfo <- case sel of
     Nothing -> pure ["click a satellite to see its orbit"]
     Just (i, name) -> do
-      uniform1 gl uSize 9
+      uniform1 gl uSize (7 * pixelRatio)
       uniform4 gl uHighlight 1 1 1 1
       drawArrays gl points i 1
       -- The lines are computed again when the satellite has gone 1/256 of

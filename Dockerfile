@@ -52,7 +52,7 @@ RUN mkdir -p /site/square /site/satellites/js/lib \
  && cp /out/invaders.wasm /out/invaders.js /site/ \
  && cp /out/square.wasm /out/square.js /site/square/ \
  && cp /out/satellites.wasm /out/satellites.js /web/satellites-data.js /site/satellites/ \
- && cp -r /satellite-data /site/satellites/data && rm /site/satellites/data/README.md \
+ && cp -r /satellite-data /site/satellites/data && rm /site/satellites/data/README.md /site/satellites/data/fetch.sh \
  && cp /js/node_modules/globe.gl/dist/globe.gl.min.js /site/satellites/js/lib/ \
  && cp -r /js/node_modules/satellite.js/dist /site/satellites/js/lib/satellite.js \
  && find /site/satellites/js/lib -name '*.d.ts' -delete \

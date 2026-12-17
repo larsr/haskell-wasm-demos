@@ -34,12 +34,11 @@ module Sgp4
 --------------------------------------------------------------------------------
 -- Constants (WGS-72)
 
-earthRadius, mu, xke, vkmpersec, tumin, j2, j3, j4, j3oj2, x2o3, twoPi :: Double
+earthRadius, mu, xke, vkmpersec, j2, j3, j4, j3oj2, x2o3, twoPi :: Double
 earthRadius = 6378.135 -- km
 mu = 398600.8 -- km³/s²
 xke = 60.0 / sqrt (earthRadius * earthRadius * earthRadius / mu)
 vkmpersec = earthRadius * xke / 60.0
-tumin = 1.0 / xke
 j2 = 0.001082616
 j3 = -0.00000253881
 j4 = -0.00000165597
@@ -342,6 +341,10 @@ sgp4init opsmode el =
 -- | Position (km) and velocity (km/s) in TEME, a given number of minutes
 -- after the epoch. The result is written into the six arguments of the
 -- continuation, so that nothing needs to be allocated for it.
+-- Inlined, so that the continuations are known where it is called: otherwise
+-- GHC calls them as unknown functions with six boxed Doubles, which made
+-- propagation 1.4 times slower in WebAssembly and 1.2 times natively.
+{-# INLINE sgp4 #-}
 sgp4 :: Satrec -> Double -> (Sgp4Error -> r) -> (Double -> Double -> Double -> Double -> Double -> Double -> r) -> r
 sgp4 s t failure success
   | nm0 <= 0.0 = failure MeanMotionBelowZero

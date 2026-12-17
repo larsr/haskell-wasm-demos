@@ -83,26 +83,42 @@ window.satellitePage = {
     const c = document.querySelector('canvas');
     a[0] = input.dx; a[1] = input.dy; a[2] = input.wheel; a[3] = input.clickX; a[4] = input.clickY;
     a[5] = c ? c.clientWidth : 1; a[6] = c ? c.clientHeight : 1;
-    a[7] = input.speed; a[8] = input.now; a[9] = budget; a[10] = Date.now();
+    a[7] = input.speed; a[8] = input.now; a[9] = budget; a[10] = Date.now(); a[11] = devicePixelRatio;
     input.dx = input.dy = input.wheel = input.now = 0; input.clickX = input.clickY = -1;
   },
 };
 
-// Dragging turns the globe; a press without moving is a click.
+// Dragging turns the globe; a press without moving is a click; two fingers
+// apart or together zoom (sent as wheel turns: 100 per factor e^0.1).
+const pointers = new Map();
 addEventListener('pointerdown', (e) => {
   if (e.target.tagName !== 'CANVAS') return;
-  input.down = { x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY };
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  input.down = pointers.size === 1 ? { x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY } : null;
 });
+const spread = () => { const [a, b] = [...pointers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
 addEventListener('pointermove', (e) => {
+  const p = pointers.get(e.pointerId);
+  if (!p) return;
+  if (pointers.size === 2) {
+    const before = spread();
+    p.x = e.clientX; p.y = e.clientY;
+    if (before > 0) input.wheel -= 1000 * Math.log(spread() / before);
+    return;
+  }
+  p.x = e.clientX; p.y = e.clientY;
   const d = input.down;
   if (!d) return;
   input.dx += e.clientX - d.x; input.dy += e.clientY - d.y; d.x = e.clientX; d.y = e.clientY;
 });
-addEventListener('pointerup', (e) => {
+const release = (e) => {
+  pointers.delete(e.pointerId);
   const d = input.down;
   input.down = null;
-  if (d && Math.hypot(e.clientX - d.startX, e.clientY - d.startY) < 5) { input.clickX = e.clientX; input.clickY = e.clientY; }
-});
+  if (d && pointers.size === 0 && Math.hypot(e.clientX - d.startX, e.clientY - d.startY) < 5) { input.clickX = e.clientX; input.clickY = e.clientY; }
+};
+addEventListener('pointerup', release);
+addEventListener('pointercancel', release);
 addEventListener('wheel', (e) => { input.wheel += e.deltaY; e.preventDefault(); }, { passive: false });
 
 try {
