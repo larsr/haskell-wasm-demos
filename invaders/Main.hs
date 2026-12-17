@@ -2,11 +2,14 @@
 -- with its own pixel art. A swarm marches back and forth and creeps down; shoot
 -- it before it lands. The game itself is pure Haskell (step); only the input,
 -- the drawing and the sound talk to the browser.
+{-# LANGUAGE BlockArguments #-}
+
 module Main (main) where
 
 import Control.Monad (when)
 import Data.Bits (testBit, (.&.))
 import Data.Foldable (for_, traverse_)
+import Data.Function ((&))
 import Data.IORef (newIORef, readIORef, writeIORef)
 import Data.List (minimumBy)
 import Data.Ord (comparing)
@@ -26,6 +29,9 @@ ufoY = 28
 
 -- | x, y, width and height.
 data Rect = Rect !Double !Double !Double !Double
+
+bottom :: Rect -> Double
+bottom (Rect _ y _ h) = y + h
 
 overlaps :: Rect -> Rect -> Bool
 overlaps (Rect x1 y1 w1 h1) (Rect x2 y2 w2 h2) =
@@ -205,11 +211,18 @@ shieldShape =
   , "XX.......XX"
   ]
 
+-- | The top row of cells of the shields, and its y in pixels.
+shieldRow :: Int
+shieldRow = 92
+
+shieldTop :: Double
+shieldTop = 2 * fromIntegral shieldRow
+
 -- | The cells of four shields, numbered in cells (pixel / 2).
 initialShields :: Set (Int, Int)
 initialShields =
   Set.fromList
-    [ (left + x, 92 + y)
+    [ (left + x, shieldRow + y)
     | left <- [9, 37, 65, 93]
     , (y, row) <- zip [0 ..] shieldShape
     , (x, 'X') <- zip [0 ..] row
@@ -217,6 +230,9 @@ initialShields =
 
 cellAt :: Double -> Double -> (Int, Int)
 cellAt x y = (floor (x / 2), floor (y / 2))
+
+cellRect :: (Int, Int) -> Rect
+cellRect (cx, cy) = Rect (2 * fromIntegral cx) (2 * fromIntegral cy) 2 2
 
 --------------------------------------------------------------------------------
 -- The game state
@@ -233,9 +249,12 @@ data BoomKind = AlienBoom !Int | SmallBoom | UfoScore !Int
 -- | An explosion: where, how many seconds old, and what blew up.
 data Boom = Boom !Double !Double !Double !BoomKind
 
--- | Start frequency, end frequency, seconds, waveform (0 square, 1 sawtooth,
--- 2 triangle).
-data Sound = Sound !Double !Double !Double !Int
+-- | The shapes of sound wave the browser can make, in the order beep expects.
+data Wave = Square | Sawtooth | Triangle
+  deriving (Enum)
+
+-- | Start frequency, end frequency, seconds, wave.
+data Sound = Sound !Double !Double !Double !Wave
 
 data Game = Game
   { gPhase :: !Phase
@@ -246,8 +265,7 @@ data Game = Game
   , gSwarmY :: !Double
   , gDir :: !Double -- ^ 1 right, -1 left
   , gStepTimer :: !Double
-  , gFrame :: !Int
-  , gBeat :: !Int
+  , gBeat :: !Int -- ^ counts the swarm's steps, 0 to 3
   , gBombs :: ![(Double, Double)]
   , gBombTimer :: !Double
   , gShields :: !(Set (Int, Int))
@@ -262,6 +280,9 @@ data Game = Game
   , gSounds :: ![Sound] -- ^ to be played after this frame, newest first
   }
 
+-- | Everything that happens in the game is a change to its state.
+type Update = Game -> Game
+
 data Input = Input
   { inLeft :: !Bool
   , inRight :: !Bool
@@ -269,37 +290,38 @@ data Input = Input
   , inStart :: !Bool -- ^ start was pressed since the last frame
   }
 
+-- | A new game, with the first wave waiting.
 newGame :: Phase -> Int -> Int -> Game
 newGame phase hi seed =
   startWave
     1
     Game
       { gPhase = phase
-      , gPlayerX = 112
+      , gBeat = 0
+      , gBooms = []
+      , gScore = 0
+      , gHiScore = hi
+      , gLives = 3
+      , gSeed = seed
+      , gSounds = []
+      , -- startWave sets the rest.
+        gWave = 0
+      , gPlayerX = 0
       , gShot = Nothing
       , gAliens = Set.empty
       , gSwarmX = 0
       , gSwarmY = 0
-      , gDir = 1
+      , gDir = 0
       , gStepTimer = 0
-      , gFrame = 0
-      , gBeat = 0
       , gBombs = []
       , gBombTimer = 0
       , gShields = Set.empty
       , gUfo = Nothing
       , gUfoTimer = 0
-      , gBooms = []
-      , gScore = 0
-      , gHiScore = hi
-      , gLives = 3
-      , gWave = 1
-      , gSeed = seed
-      , gSounds = []
       }
 
 -- | A fresh swarm, which starts lower in later waves.
-startWave :: Int -> Game -> Game
+startWave :: Int -> Update
 startWave n g =
   g
     { gWave = n
@@ -317,6 +339,14 @@ startWave n g =
     , gPlayerX = 112
     }
 
+isPlaying :: Game -> Bool
+isPlaying g = case gPhase g of
+  Playing -> True
+  _ -> False
+
+--------------------------------------------------------------------------------
+-- Where things are
+
 -- | The kind of alien in each row: one row of 0, two of 1, two of 2.
 rowKind :: Int -> Int
 rowKind r
@@ -327,12 +357,19 @@ rowKind r
 kindPoints :: Int -> Int
 kindPoints k = [30, 20, 10] !! k
 
--- | Each alien sits centred in a cell of 16 by 16 pixels.
+-- | The left edge of a column of the swarm. Each alien sits centred in a cell
+-- of 16 by 16 pixels.
+columnX :: Game -> Int -> Double
+columnX g c = gSwarmX g + fromIntegral c * 16
+
 alienRect :: Game -> (Int, Int) -> Rect
-alienRect g (c, r) =
-  Rect (gSwarmX g + fromIntegral c * 16 + (16 - w) / 2) (gSwarmY g + fromIntegral r * 16) w 8
+alienRect g (c, r) = Rect (columnX g c + (16 - w) / 2) (gSwarmY g + fromIntegral r * 16) w 8
   where
     w = spriteW (alienSprite (rowKind r) 0)
+
+-- | Which of the two pictures of each alien to show.
+alienFrame :: Game -> Int
+alienFrame g = gBeat g `mod` 2
 
 playerRect :: Game -> Rect
 playerRect g = Rect (gPlayerX g - 6) playerY 13 8
@@ -340,45 +377,49 @@ playerRect g = Rect (gPlayerX g - 6) playerY 13 8
 bombRect :: (Double, Double) -> Rect
 bombRect (x, y) = Rect (x - 1) y 3 7
 
-isPlaying :: Game -> Bool
-isPlaying g = case gPhase g of
-  Playing -> True
-  _ -> False
+ufoRect :: Double -> Rect
+ufoRect x = Rect x ufoY 16 7
 
 --------------------------------------------------------------------------------
 -- Small pieces of the rules
 
--- | A number from 0 up to 1, from a linear congruential generator. Int has 32
--- bits in WebAssembly, so the arithmetic wraps; the mask keeps the low 31 bits.
-random :: Game -> (Double, Game)
-random g = (fromIntegral s / 2 ^ (31 :: Int), g {gSeed = s})
+-- | Hands a number from 0 up to 1 to an update. The numbers come from a linear
+-- congruential generator. Int has 32 bits in WebAssembly, so the arithmetic
+-- wraps; the mask keeps the low 31 bits.
+withRandom :: (Double -> Update) -> Update
+withRandom f g = f (fromIntegral s / 2 ^ (31 :: Int)) g {gSeed = s}
   where
     s = (gSeed g * 1103515245 + 12345) .&. 0x7fffffff
 
-play :: Double -> Double -> Double -> Int -> Game -> Game
+-- | Picks from a list with a number from 0 up to 1.
+pick :: Double -> [a] -> a
+pick p xs = xs !! min (n - 1) (floor (p * fromIntegral n))
+  where
+    n = length xs
+
+play :: Double -> Double -> Double -> Wave -> Update
 play from to seconds wave g = g {gSounds = Sound from to seconds wave : gSounds g}
 
-boom :: Double -> Double -> BoomKind -> Game -> Game
+boom :: Double -> Double -> BoomKind -> Update
 boom x y kind g = g {gBooms = Boom x y 0 kind : gBooms g}
 
-addScore :: Int -> Game -> Game
+addScore :: Int -> Update
 addScore n g = g {gScore = s, gHiScore = max (gHiScore g) s}
   where
     s = gScore g + n
 
--- | Knocks a ragged hole in a shield around a cell.
-chip :: (Int, Int) -> Game -> Game
+-- | Knocks a ragged hole in a shield around a cell: the cell itself and about
+-- half of its neighbours.
+chip :: (Int, Int) -> Update
 chip (cx, cy) g0 = foldl' bite g0 [(dx, dy) | dx <- [-1, 0, 1], dy <- [-1, 0, 1]]
   where
-    bite g (dx, dy) =
-      let (p, g') = random g
-       in if (dx, dy) == (0, 0) || p < 0.5
-            then g' {gShields = Set.delete (cx + dx, cy + dy) (gShields g')}
-            else g'
+    bite g (dx, dy) = withRandom (\p -> if (dx, dy) == (0, 0) || p < 0.5 then remove else id) g
+      where
+        remove h = h {gShields = Set.delete (cx + dx, cy + dy) (gShields h)}
 
-killPlayer :: Game -> Game
+killPlayer :: Update
 killPlayer g =
-  play 400 40 1.2 1 g {gPhase = Dying 0, gLives = gLives g - 1, gShot = Nothing}
+  play 400 40 1.2 Sawtooth g {gPhase = Dying 0, gLives = gLives g - 1, gShot = Nothing}
 
 --------------------------------------------------------------------------------
 -- One step of the game. It is pure: the same input and state give the same
@@ -388,75 +429,80 @@ killPlayer g =
 tick :: Double
 tick = 1 / 120
 
-advance :: Input -> Double -> Game -> Game
+advance :: Input -> Double -> Update
 advance input t g
   | t <= 0 = g
   | otherwise = advance input {inStart = False} (t - tick) (step input (min tick t) g)
 
-step :: Input -> Double -> Game -> Game
+step :: Input -> Double -> Update
 step input h g = case gPhase g of
   Title
-    | inStart input -> newGame Playing (gHiScore g) (gSeed g)
+    | inStart input -> restart
     | otherwise -> g
   GameOver t
-    | t > 1 && inStart input -> newGame Playing (gHiScore g) (gSeed g)
-    | otherwise -> idle {gPhase = GameOver (t + h)}
+    | t > 1 && inStart input -> restart
+    | otherwise -> wait (GameOver (t + h))
   Dying t
-    | t + h < 1.5 -> idle {gPhase = Dying (t + h)}
+    | t + h < 1.5 -> wait (Dying (t + h))
     | gLives g <= 0 -> g {gPhase = GameOver 0}
     | otherwise -> g {gPhase = Playing, gBombs = [], gShot = Nothing, gPlayerX = 112}
   WaveClear t
-    | t + h < 2 -> idle {gPhase = WaveClear (t + h)}
+    | t + h < 2 -> wait (WaveClear (t + h))
     | otherwise -> (startWave (gWave g + 1) g) {gPhase = Playing}
   Playing ->
-    ( checkCleared
-        . ageBooms h
-        . moveUfo h
-        . dropBombs h
-        . moveBombs h
-        . moveShot h
-        . fire input
-        . movePlayer input h
-        . march h
-    )
-      g
+    g
+      & march h
+      & movePlayer input h
+      & fire input
+      & moveShot h
+      & moveBombs h
+      & dropBombs h
+      & moveUfo h
+      & ageBooms h
+      & checkCleared
   where
-    idle = ageBooms h g
+    restart = newGame Playing (gHiScore g) (gSeed g)
+    -- Between rounds only the explosions move on.
+    wait phase = (ageBooms h g) {gPhase = phase}
 
-movePlayer :: Input -> Double -> Game -> Game
+movePlayer :: Input -> Double -> Update
 movePlayer input h g = g {gPlayerX = max 10 (min (worldW - 10) (gPlayerX g + dx))}
   where
     dx = 80 * h * (key inRight - key inLeft)
     key f = if f input then 1 else 0
 
 -- | Only one shot can be in the air at a time.
-fire :: Input -> Game -> Game
+fire :: Input -> Update
 fire input g = case gShot g of
-  Nothing | inFire input -> play 1400 300 0.12 2 g {gShot = Just (gPlayerX g, playerY - 4)}
+  Nothing | inFire input -> play 1400 300 0.12 Triangle g {gShot = Just (gPlayerX g, playerY - 4)}
   _ -> g
 
-moveShot :: Double -> Game -> Game
+-- | The shot flies up until it hits something: an alien, the UFO, a bomb, a
+-- shield, or the top of the screen.
+moveShot :: Double -> Update
 moveShot h g = case gShot g of
   Nothing -> g
   Just (x, y0)
-    | y < 20 -> boom x 20 SmallBoom gone
+    | y < 20 -> gone & boom x 20 SmallBoom
     | (a@(_, row) : _) <- filter (overlaps shot . alienRect g) (Set.toList (gAliens g)) ->
         let Rect ax ay aw _ = alienRect g a
             kind = rowKind row
-         in play 300 60 0.2 1
-              . addScore (kindPoints kind)
-              . boom (ax + aw / 2) ay (AlienBoom kind)
-              $ gone {gAliens = Set.delete a (gAliens g)}
+         in gone {gAliens = Set.delete a (gAliens g)}
+              & boom (ax + aw / 2) ay (AlienBoom kind)
+              & addScore (kindPoints kind)
+              & play 300 60 0.2 Sawtooth
     | Just (ux, _) <- gUfo g
-    , overlaps shot (Rect ux ufoY 16 7) ->
-        let (p, g') = random gone
-            points = [50, 100, 150, 300] !! min 3 (floor (p * 4))
-         in play 900 100 0.5 1 . addScore points . boom (ux + 8) ufoY (UfoScore points) $
-              g' {gUfo = Nothing}
+    , overlaps shot (ufoRect ux) ->
+        gone {gUfo = Nothing} & withRandom \p g' ->
+          let points = pick p [50, 100, 150, 300]
+           in g'
+                & boom (ux + 8) ufoY (UfoScore points)
+                & addScore points
+                & play 900 100 0.5 Sawtooth
     | (before, _ : after) <- break (overlaps shot . bombRect) (gBombs g) ->
-        boom x y SmallBoom gone {gBombs = before ++ after}
+        gone {gBombs = before ++ after} & boom x y SmallBoom
     | (cell : _) <- filter (`Set.member` gShields g) [cellAt x y, cellAt x (y + 2)] ->
-        chip cell gone
+        gone & chip cell
     | otherwise -> g {gShot = Just (x, y)}
     where
       y = y0 - 240 * h
@@ -464,14 +510,15 @@ moveShot h g = case gShot g of
   where
     gone = g {gShot = Nothing}
 
-moveBombs :: Double -> Game -> Game
+-- | Bombs fall until they hit the ground, the player or a shield.
+moveBombs :: Double -> Update
 moveBombs h g0 = foldl' move g0 {gBombs = []} (gBombs g0)
   where
     speed = 70 + 5 * fromIntegral (min 8 (gWave g0))
     move g (x, y0)
-      | y + 7 >= groundY = boom x (groundY - 4) SmallBoom g
+      | y + 7 >= groundY = g & boom x (groundY - 4) SmallBoom
       | isPlaying g && overlaps (bombRect (x, y)) (playerRect g) = killPlayer g
-      | Set.member tip (gShields g) = chip tip g
+      | Set.member tip (gShields g) = g & chip tip
       | otherwise = g {gBombs = (x, y) : gBombs g}
       where
         y = y0 + speed * h
@@ -479,34 +526,30 @@ moveBombs h g0 = foldl' move g0 {gBombs = []} (gBombs g0)
 
 -- | Now and then the lowest alien of some column drops a bomb, often the
 -- column above the player.
-dropBombs :: Double -> Game -> Game
+dropBombs :: Double -> Update
 dropBombs h g
   | t > 0 = g {gBombTimer = t}
   | length (gBombs g) >= maxBombs || Set.null (gAliens g) = g {gBombTimer = 0.1}
   | otherwise =
-      let columns = Set.toList (Set.map fst (gAliens g))
-          (p, g1) = random g
-          (q, g2) = random g1
-          (r, g3) = random g2
-          aimed = minimumBy (comparing (\c -> abs (centre c - gPlayerX g))) columns
-          column
-            | p < 0.35 = aimed
-            | otherwise = columns !! min (length columns - 1) (floor (q * fromIntegral (length columns)))
-          row = maximum [rw | (c, rw) <- Set.toList (gAliens g), c == column]
-          Rect ax ay aw ah = alienRect g (column, row)
-       in g3
-            { gBombs = (fromIntegral (floor (ax + aw / 2) :: Int), ay + ah) : gBombs g3
-            , gBombTimer = (0.3 + r) * interval
-            }
+      g & withRandom \p -> withRandom \q -> withRandom \r g' ->
+        let column = if p < 0.35 then aimed else pick q columns
+            row = maximum [rw | (c, rw) <- Set.toList (gAliens g), c == column]
+            Rect ax ay aw ah = alienRect g (column, row)
+         in g'
+              { gBombs = (fromIntegral (floor (ax + aw / 2) :: Int), ay + ah) : gBombs g'
+              , gBombTimer = (0.3 + r) * interval
+              }
   where
     t = gBombTimer g - h
     maxBombs = min 5 (2 + gWave g `div` 2)
     interval = max 0.3 (1.2 - 0.1 * fromIntegral (gWave g))
-    centre c = gSwarmX g + fromIntegral c * 16 + 8
+    columns = Set.toList (Set.map fst (gAliens g))
+    aimed = minimumBy (comparing (\c -> abs (columnX g c + 8 - gPlayerX g))) columns
 
 -- | The swarm steps 2 pixels at a time, faster as it gets smaller. At an edge
--- it steps down instead and turns around.
-march :: Double -> Game -> Game
+-- it steps down instead and turns around. If it reaches the player, the game
+-- is over.
+march :: Double -> Update
 march h g
   | Set.null (gAliens g) = g
   | t > 0 = g {gStepTimer = t}
@@ -518,28 +561,30 @@ march h g
     interval =
       max 0.016 ((0.02 + 0.5 * fromIntegral count / 55) * 0.9 ^ min 6 (gWave g - 1))
     columns = Set.map fst (gAliens g)
-    left = gSwarmX g + fromIntegral (Set.findMin columns) * 16
-    right = gSwarmX g + fromIntegral (Set.findMax columns) * 16 + 16
+    left = columnX g (Set.findMin columns)
+    right = columnX g (Set.findMax columns) + 16
     turn = (gDir g > 0 && right + 2 > worldW - 2) || (gDir g < 0 && left - 2 < 2)
-    moved
-      | turn = g {gSwarmY = gSwarmY g + 8, gDir = negate (gDir g)}
-      | otherwise = g {gSwarmX = gSwarmX g + 2 * gDir g}
+    move
+      | turn = \s -> s {gSwarmY = gSwarmY s + 8, gDir = negate (gDir s)}
+      | otherwise = \s -> s {gSwarmX = gSwarmX s + 2 * gDir s}
     beat = [98, 87, 78, 73] !! gBeat g
     stepped =
-      erodeShields . play beat beat 0.09 0 $
-        moved {gStepTimer = interval, gFrame = 1 - gFrame g, gBeat = (gBeat g + 1) `mod` 4}
-    lowest = maximum [y + hh | a <- Set.toList (gAliens stepped), let Rect _ y _ hh = alienRect stepped a]
+      g {gStepTimer = interval, gBeat = (gBeat g + 1) `mod` 4}
+        & move
+        & play beat beat 0.09 Square
+        & erodeShields
+    lowest = maximum [bottom (alienRect stepped a) | a <- Set.toList (gAliens stepped)]
 
 -- | Aliens that reach the shields eat through them.
-erodeShields :: Game -> Game
+erodeShields :: Update
 erodeShields g
   | null low = g
   | otherwise = g {gShields = Set.filter (\c -> not (any (overlaps (cellRect c)) low)) (gShields g)}
   where
-    low = [r | a <- Set.toList (gAliens g), let r@(Rect _ y _ _) = alienRect g a, y + 8 >= 184]
-    cellRect (cx, cy) = Rect (2 * fromIntegral cx) (2 * fromIntegral cy) 2 2
+    low = filter ((>= shieldTop) . bottom) (map (alienRect g) (Set.toList (gAliens g)))
 
-moveUfo :: Double -> Game -> Game
+-- | Now and then a UFO crosses the top of the screen, from a random side.
+moveUfo :: Double -> Update
 moveUfo h g = case gUfo g of
   Just (x, v)
     | x < -20 || x > worldW + 4 -> g {gUfo = Nothing}
@@ -547,19 +592,18 @@ moveUfo h g = case gUfo g of
   Nothing
     | gUfoTimer g > h -> g {gUfoTimer = gUfoTimer g - h}
     | otherwise ->
-        let (p, g1) = random g
-            (q, g2) = random g1
-         in play 600 1200 0.6 2 $
-              g2 {gUfo = Just (if p < 0.5 then (-16, 40) else (worldW, -40)), gUfoTimer = 15 + 10 * q}
+        g & withRandom \p -> withRandom \q g' ->
+          g' {gUfo = Just (if p < 0.5 then (-16, 40) else (worldW, -40)), gUfoTimer = 15 + 10 * q}
+            & play 600 1200 0.6 Triangle
 
-ageBooms :: Double -> Game -> Game
+ageBooms :: Double -> Update
 ageBooms h g = g {gBooms = [Boom x y (a + h) k | Boom x y a k <- gBooms g, a + h < lifetime k]}
   where
     lifetime (AlienBoom _) = 0.3
     lifetime SmallBoom = 0.2
     lifetime (UfoScore _) = 1.2
 
-checkCleared :: Game -> Game
+checkCleared :: Update
 checkCleared g
   | isPlaying g && Set.null (gAliens g) = g {gPhase = WaveClear 0, gBombs = [], gShot = Nothing}
   | otherwise = g
@@ -718,6 +762,9 @@ drawSprite :: Context -> Sprite -> Double -> Double -> IO ()
 drawSprite ctx s x y =
   for_ (spriteRuns s) $ \(dx, dy, n) -> fillRect ctx (snap x + dx) (snap y + dy) n 1
 
+fillBox :: Context -> Rect -> IO ()
+fillBox ctx (Rect x y w h) = fillRect ctx x y w h
+
 snap :: Double -> Double
 snap v = fromIntegral (round v :: Int)
 
@@ -804,11 +851,10 @@ drawField ctx g = do
     for_ (Set.toList (gAliens g)) $ \a@(_, row) ->
       when (rowKind row == k) $ do
         let Rect x y _ _ = alienRect g a
-        drawSprite ctx (alienSprite k (gFrame g)) x y
+        drawSprite ctx (alienSprite k (alienFrame g)) x y
 
   setFill ctx green
-  for_ (Set.toList (gShields g)) $ \(cx, cy) ->
-    fillRect ctx (2 * fromIntegral cx) (2 * fromIntegral cy) 2 2
+  for_ (Set.toList (gShields g)) (fillBox ctx . cellRect)
 
   case gPhase g of
     Dying t -> drawSprite ctx (playerDeathSprites !! (floor (t * 8) `mod` 2)) (gPlayerX g - 6) (playerY + 1)
@@ -834,6 +880,9 @@ drawField ctx g = do
 --------------------------------------------------------------------------------
 -- The program
 
+playSound :: Sound -> IO ()
+playSound (Sound from to seconds wave) = beep from to seconds (fromEnum wave)
+
 -- | Exported under the name "main", so that index.html can call it.
 foreign export javascript "main sync"
   main :: IO ()
@@ -858,7 +907,7 @@ main = do
     let input = Input (testBit bits 0) (testBit bits 1) (testBit bits 2) (testBit bits 3)
     g <- readIORef state
     let g' = advance input dt g
-    traverse_ (\(Sound from to seconds wave) -> beep from to seconds wave) (reverse (gSounds g'))
+    traverse_ playSound (reverse (gSounds g'))
     when (gHiScore g' /= gHiScore g) $ saveHiScore (gHiScore g')
     writeIORef state $! g' {gSounds = []}
     render canvas ctx g'
