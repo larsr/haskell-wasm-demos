@@ -66,7 +66,7 @@ const QUESTIONS = [
   { id: "sgp4", title: "Does physics beat SGP4?",
     sub: "Error relative to SGP4 fitted to the same data",
     set: { stat: "median", comp: "total", x: "lead", group: "run", rel: "sgp4", runs: ["msis_fc", "msis_act", "dtm_fc", "jb_fc", "jb_act", "measured"], sats: "all", cond: "all", man: "exclude", scale: "log" },
-    text: "Each prediction's error divided by the SGP4 prediction's error for the same satellite and cut-off; below 1 means better than SGP4. SGP4 here is fitted to the same precise data, so it is a fair, if generous, stand-in for the public element sets." },
+    text: "Each prediction's error divided by the SGP4 prediction's error for the same satellite and cut-off; below 1 means better than SGP4. SGP4 here is fitted to one day of precise data, like the other methods. That turns out to treat it badly: the element sets published for these satellites do much better after a few days, so do not read this as the quality of public orbits." },
   { id: "sats", title: "Which satellites are hardest?",
     sub: "3-day error for each satellite",
     set: { stat: "median", comp: "total", x: "sat", group: "run", rel: "", runs: ["msis_fc", "msis_act", "jb_act", "sgp4"], sats: "all", cond: "all", man: "exclude", scale: "log", lead: 216 },
