@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How well can we predict where a satellite will be?</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>How well can we predict where a satellite will be?</h1>
+  <p class="lede">Predictions made from 24 hours of precise orbit, compared with where the satellite
+    actually went. Pick a question, or build your own below.
+    <span id="status"></span> <a href="about.html">What is this, and how do I read it?</a></p>
+</header>
+
+<main>
+  <nav id="questions" aria-label="Questions"></nav>
+
+  <section id="work">
+    <div id="sentence" class="sentence">
+      Show the <select id="stat"></select> of the <select id="comp"></select>,
+      against <select id="x"></select><span id="groupwrap">,
+      one line for each <select id="group"></select></span><span id="relwrap">,
+      relative to <select id="rel"></select></span>.
+    </div>
+    <div class="filters">
+      <div class="filter"><span class="flabel">Satellites</span><span id="sats" class="chips"></span></div>
+      <div class="filter"><span class="flabel">Predictions</span><span id="runs" class="chips"></span></div>
+      <div class="filter" id="leadwrap"><span class="flabel">Lead time</span>
+        <input id="lead" type="range" min="0" max="504" step="1"><output id="leadout"></output></div>
+      <div class="filter"><span class="flabel">Conditions</span>
+        <span class="seg" id="cond"></span></div>
+      <div class="filter"><span class="flabel">Manoeuvres</span>
+        <span class="seg" id="man"></span></div>
+      <div class="filter"><span class="flabel">Scale</span>
+        <span class="seg" id="scale"></span></div>
+      <div class="filter" id="maprunwrap"><span class="flabel">Map shows</span>
+        <select id="maprun"></select></div>
+      <div class="filter" id="mapfixwrap"><span class="flabel">Map colours</span>
+        <span class="seg" id="mapfix"></span>
+        <span class="hint" id="mapfixnote"></span></div>
+    </div>
+    <p id="explain" class="explain"></p>
+    <div id="chart" class="chart"></div>
+    <p class="hint" id="charthint"></p>
+
+    <h2>Space weather and single predictions</h2>
+    <p class="hint">Kp (geomagnetic activity, bars) and F10.7 (solar flux, line), as measured.
+      Click a day to see every prediction made at midnight UTC that day, and the forecast it used.</p>
+    <div id="sw" class="chart small"></div>
+    <div id="detail"></div>
+  </section>
+</main>
+
+<footer>
+  <p>Truth: reduced-dynamic precise orbits and GRACE-FO accelerometer densities from the
+    Institute of Geodesy, TU Graz (GROOPS). Space weather: CelesTrak (Kp, ap from GFZ Potsdam;
+    F10.7 from Penticton), JB2008 indices from Space Environment Technologies, forecasts from the
+    joint USAF/NOAA Report and Forecast of Solar and Geophysical Activity. Propagation and fitting:
+    Orekit. Earth image: NASA. Charts: Plotly.</p>
+</footer>
+<script src="lib/plotly.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
