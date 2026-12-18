@@ -142,12 +142,15 @@ in a few hours. The same events give northern lights.</li></ul>
 (Each step along the bottom is ten times more than the one before.)</figcaption></figure>
 
 <h3>How the density is calculated</h3>
-<p>Hardly anyone measures the density along the way, so it has to be calculated. The starting point is simple: air thins out with height because each layer is held up by the pressure below it. Climb a certain distance $H$,
-and the density drops to about a third (by the factor $e \approx 2.7$):</p>
-$$\rho(h) = \rho_0\, e^{-(h-h_0)/H}, \qquad H = \frac{kT}{\mathfrak{m} g}$$
-<p>$\rho_0$ is the density at some height $h_0$ where we know it. $H$ is larger when the temperature $T$ is high, and when the molecules are light ($\mathfrak{m}$ is the mass of one molecule, $g$ the strength of gravity,
-and $k$ a constant of nature). This is the swelling, as a formula.</p>
-<p class="num">Most of the air at 490 km is single oxygen atoms. At 1,000 K they thin out with $H \approx 60$ km, at 1,300 K with $H \approx 80$ km. Over the climb from 120 to 490 km, that makes the air about four times denser at the top, for only 30 % more heat.</p>
+<p>Hardly anyone measures the density along the way, so it has to be calculated. The starting point is simple: air thins out with height, because each layer only has to hold up the air above it.</p>
+<p>How fast does it thin out? That is described by one distance, called the <b>scale height</b> and written $H$. It is <em>defined</em> as the climb that makes the density fall by a factor $e \approx 2.72$, that is, to 37 % of what it was. Climb $H$ once more and it falls to 37 % of that, and so on:</p>
+$$\rho(h) = \rho_0\, e^{-(h-h_0)/H}$$
+<p>Here $\rho_0$ is the density at some height $h_0$ where we know it. Put in $h = h_0 + H$, and you get $\rho_0\,e^{-1}$, just as the definition says. A <em>large</em> $H$ means that the air thins out <em>slowly</em>, so that more of it is left high up.</p>
+<p>The definition does not say how large $H$ is. That comes from physics, from the balance between heat, which spreads the molecules out, and gravity, which pulls them down:</p>
+$$H = \frac{kT}{\mathfrak{m} g}$$
+<p>$T$ is the temperature, $\mathfrak{m}$ the mass of one molecule, $g$ the strength of gravity, and $k$ a constant of nature (Boltzmann's). Warmer air gives a larger $H$: the molecules move faster and reach higher. Heavier molecules give a smaller $H$. So when the Sun heats the air, $H$ grows, and there is
+more air up where the satellites are. This is the swelling, as a formula.</p>
+<p class="num">Most of the air at 490 km is single oxygen atoms. At 1,000 K they thin out with $H \approx 60$ km, at 1,300 K with $H \approx 80$ km. Over the climb from 120 to 490 km, that makes the air about four times denser at the top, for a temperature only 30 % higher.</p>
 <p>A <b>density model</b> thus mostly consists of rules for the temperature: how it depends on height, latitude, time of day (the air is warmest in the afternoon), season, the Sun's radiation and storms. It then adds up the gases, each
 with its own $H$. The rules contain a hundred numbers or more, which have been adjusted to decades of measurements: how quickly old satellites sank, instruments that counted molecules, and sensitive accelerometers. We use three well-known ones. They are formulas, not collections of data: put in a place, a time and the state of the Sun, and out comes a density.</p>
 <div class="wide"><table>
@@ -229,8 +232,18 @@ take the <b>median</b>: at each moment, half of the predictions were better and 
 <li>The same three, with the <b>actual</b> space weather. Not possible in reality, but the difference shows what the weather forecast costs.</li>
 <li>With the <b>measured density</b> (GRACE-FO only). This is as if we had a perfect density model and a perfect forecast.</li>
 <li>With <b>no air</b> at all, to see how much air matters.</li>
-<li>With <b>SGP4</b>, a simple method from the 1960s&ndash;80s which is still used with the orbit data published for all satellites. It is a ready-made formula with the Earth's flattening and a rough, unchanging atmosphere.</li>
+<li>With <b>SGP4</b>, the standard method for the orbits that are published for all satellites. It is explained just below.</li>
 </ul>
+
+<h3 id="sgp4">What is SGP4?</h3>
+<p>SGP4 is a <b>formula</b>, or rather a recipe of some hundred lines of arithmetic. The name stands for Simplified General Perturbations, version 4, and it dates from around 1970. Computers were slow then, so stepping along the orbit as we do was too costly for thousands of objects.
+SGP4 takes no steps. You put in a time, and it answers directly where the satellite is:</p>
+$$\text{position} = \text{SGP4}(\text{a few numbers for the orbit},\ \text{time})$$
+<p>It can do so because it simplifies. It counts with an ellipse that slowly turns and shrinks, the Earth's flattening and a few more of the coarsest gravity patterns, and an atmosphere that never changes. It knows nothing about the Sun's activity or storms.</p>
+<p>The numbers for the orbit are <b>data</b>, and they are something else than SGP4 itself. For almost every object in space, the US Space Force publishes new ones about once or a few times a day: how tilted the orbit is, how elongated, how many turns a day, where the satellite was at a certain time, and
+one number for how much the air brakes it. They fit on two lines of text and are called <b>two-line elements</b>, or TLE. The numbers are made to be used with SGP4, and give the wrong answer with anything else.</p>
+<p>In our graphs, "SGP4 fitted to the same day" does not use the published numbers. We chose the numbers ourselves, so that SGP4 agrees as well as possible with the same 24 hours of precise positions that the other methods get. That way only the method differs, not the data behind it.</p>
+<p>But this turned out to be unfair to SGP4. With the published numbers, the same formula misses by 3 km after three days for the three low satellites, where our own fit misses by 14. One day is probably too short to find the number for the air braking in so rough a formula. So the SGP4 line in the graphs shows our fit of it, not how good the published orbits are. (Published orbits: data from USSPACECOM, www.space-track.org.)</p>
 
 <h2 id="examples">Reading the graphs</h2>
 <p>Here are six questions, each with its graph and the answer we read from it. The headings open the live graph, where you can hover over the lines and change the choices.</p>
@@ -238,7 +251,7 @@ take the <b>median</b>: at each moment, half of the predictions were better and 
 <h3><a href="index.html@growth@">How fast does the error grow?</a></h3>
 <figure><img src="img/growth.png" alt="Error against lead time for five methods" loading="lazy"></figure>
 <p>Time runs to the right, from the moment of prediction to a week later, and low is good. The three density models stay close together: 100&ndash;200 metres after a day, a little over a kilometre after three, 7&ndash;9 after a week. This is about what we
-calculated above for air that is 10 % wrong. The red line, SGP4, is ten times higher, and by the end not far below leaving out the air altogether.</p>
+calculated above for air that is 10 % wrong. The red line, SGP4 as we fitted it, is several times higher, and by the end not far below leaving out the air altogether.</p>
 
 <h3><a href="index.html@density@">What if we knew the density exactly?</a></h3>
 <figure><img src="img/density.png" alt="GRACE-FO error with modelled and measured density" loading="lazy"></figure>
