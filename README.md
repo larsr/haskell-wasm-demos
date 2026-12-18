@@ -27,6 +27,25 @@ GRACE-FO 1 also has thermosphere density derived from its accelerometer.
 | Sentinel-1A | ~693 km | frequent small manoeuvres (ground-track control) |
 | Sentinel-6A | ~1336 km | drag negligible: Cd and B* are not fitted |
 
+## The data, and where it comes from
+
+Nothing here needs an account. The downloads (about 10 GB) are not in git:
+they would be slow to clone and can be fetched again with the scripts. What
+the web page shows is in `web/data/` (8 MB).
+
+| what | contents | from |
+|---|---|---|
+| precise orbits | position and velocity every 10 s, from the satellites' GPS receivers; 2002 to now, a month or two behind | TU Graz |
+| measured density | air density along the orbit (no wind) every 5-10 s, from accelerometers on CHAMP, GRACE and GRACE-FO; 2001 to now | TU Graz |
+| side wind (not used yet) | speed and direction of the wind across the orbit of GRACE-FO, every 10 s, January 2023 to April 2026; also GOCE, CHAMP, GRACE | TU Delft, <http://thermosphere.tudelft.nl/data/version_02/> |
+| `SW-All` | F10.7 (solar radio flux) per day, Kp/ap (magnetic disturbance) every 3 hours, since 1957 | CelesTrak, from Penticton and GFZ Potsdam |
+| `SOLFSMY`, `DTCFILE` | four solar indices per day, and the warming by storms per hour, since 1997; made for JB2008 | Space Environment Technologies |
+| RSGA | the forecast of F10.7 and Ap for the next three days, as issued every evening; by year to 2025 | USAF/NOAA |
+| EIGEN-6S | the Earth's gravity field as coefficients | comes with the gravity file in `data/gravity` |
+
+NRLMSISE-00, DTM2000 and JB2008 are not data. They are formulas that give the
+density of the upper air from place, time and the indices above.
+
 ## Prediction methods
 
 Except where the table says Haskell, predictions use Orekit 13.1: EIGEN-6S gravity to degree and
@@ -132,3 +151,5 @@ test. Newer months, as they are published, are the remedy.
 `web/about.html` is typeset by `src/about_build.mjs` (node, KaTeX) from
 `src/about_template.html`. Its figures come from `src/about_data.py` (in the
 Orekit image) and `src/about_figures.py` (matplotlib).
+
+Ideas for later experiments are in [IDEAS.md](IDEAS.md).

@@ -2,11 +2,11 @@
 
 web/data/meta.json   satellites, runs, cut-offs, lead times, space weather,
                      fitted drag coefficients, manoeuvres
-web/data/errors.bin  float32 [sat][cutoff][run][lead][radial, along, cross] (m)
+web/data/errors.bin.gz  packed float16 [sat][cutoff][run][lead][radial, along, cross] (m)
 web/data/track.bin   float32 [sat][time][lat, lon, alt km, local solar time h]
                      every 20 minutes from the first cut-off
 """
-import datetime as dt, glob, json, os, sys
+import datetime as dt, glob, gzip, json, os, sys
 import numpy as np
 from oe import *
 import jobs as J
@@ -78,7 +78,11 @@ for i, sat in enumerate(sats):
                 else:
                     E[i, j, index[q[0]], round(float(q[1]) * 3600 / LEAD_STEP)] = [float(v) for v in q[2:]]
 print("jobs done:", done, file=sys.stderr)
-E.tofile(f"{WEB}/errors.bin")
+# As 16-bit floats (in units of 16 m; exact to 1 in 2000), first the low bytes
+# and then the high ones, which compresses better. app.js undoes this.
+half = np.frombuffer((E / 16).astype("<f2").tobytes(), np.uint8).reshape(-1, 2).T.tobytes()
+with open(f"{WEB}/errors.bin.gz", "wb") as f:
+    f.write(gzip.compress(half, 9, mtime=0))
 
 # ---- ground track and manoeuvres from the precise orbits
 _h, _rows = swx.read_actual(f"{DATA}/sw/SW-All.csv")

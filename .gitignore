@@ -1,7 +1,6 @@
 data/
 out/
 _shots/
-web/data/
 __pycache__/
 check/
 hs/build/

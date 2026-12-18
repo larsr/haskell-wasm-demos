@@ -90,10 +90,28 @@ const cutoffSec = [];   // seconds from track start to each cut-off
 let condOf = [];        // condition class per cut-off
 let kpAt, f107At;
 
+// The errors in metres, from gzipped 16-bit floats in units of 16 m, stored as
+// all the low bytes and then all the high ones (see src/prep.py).
+async function unpackErrors(url) {
+  let bytes = new Uint8Array(await (await fetch(url)).arrayBuffer());
+  if (bytes[0] === 0x1f && bytes[1] === 0x8b) // unless the browser already unpacked it
+    bytes = new Uint8Array(await new Response(new Blob([bytes]).stream()
+      .pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
+  const metres = new Float32Array(65536);
+  for (let h = 0; h < 65536; h++) {
+    const e = (h >> 10) & 31, f = h & 1023;
+    const v = e === 31 ? NaN : e ? (1 + f / 1024) * 2 ** (e - 15) : f * 2 ** -24;
+    metres[h] = (h & 32768 ? -16 : 16) * v;
+  }
+  const n = bytes.length / 2, out = new Float32Array(n);
+  for (let i = 0; i < n; i++) out[i] = metres[bytes[i] | (bytes[n + i] << 8)];
+  return out;
+}
+
 async function load() {
   $("status").textContent = "Loading…";
   M = await (await fetch("data/meta.json")).json();
-  E = new Float32Array(await (await fetch("data/errors.bin")).arrayBuffer());
+  E = await unpackErrors("data/errors.bin.gz");
   T = new Float32Array(await (await fetch("data/track.bin")).arrayBuffer());
   NS = M.sats.length; NC = M.cutoffs.length; NR = M.runs.length; NL = M.leads.length;
   const t0 = Date.parse(M.track_start + "T00:00:00Z");

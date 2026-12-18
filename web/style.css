@@ -54,3 +54,9 @@ footer { color: var(--muted); font-size: 12px; padding: 0 24px 24px; max-width: 
   nav#questions { flex-direction: row; overflow-x: auto; }
   nav button { min-width: 220px; }
 }
+
+.names { margin: 0 0 16px; font-size: 14px; }
+.names summary { cursor: pointer; color: #1f4fa3; }
+.names dl { margin: 10px 0 0; max-width: 760px; }
+.names dt { font-weight: 600; margin-top: 8px; }
+.names dd { margin: 2px 0 0; }

@@ -1,0 +1,10 @@
+The air-density models in hs/src/Orbit/Density/ (Msis, Dtm, Jb2008 and their
+tables), hs/src/Orbit/Weather.hs and hs/src/Orbit/SolarIndices.hs are ported
+from Orekit (https://www.orekit.org/), copyright CS GROUP and contributors,
+Apache License 2.0 (see LICENSE-APACHE-2.0). They were changed: translated to
+Haskell and restructured.
+
+web/data/ is derived from precise orbits and densities by the Institute of
+Geodesy, TU Graz, and from space-weather data by GFZ Potsdam, Penticton
+(DRAO), CelesTrak, Space Environment Technologies and USAF/NOAA.
+web/earth.jpg is from NASA. web/lib/ has Plotly and KaTeX, both MIT.
