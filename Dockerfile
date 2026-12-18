@@ -39,9 +39,11 @@ RUN . /root/.ghc-wasm/env \
     done
 
 # The site: the game at the top, the square in square/, the satellites in
-# satellites/ with their JavaScript version in satellites/js/.
+# satellites/ with their JavaScript version in satellites/js/, and the study
+# of orbit predictions (finished pages and data, nothing to compile) in orbits/.
 COPY web /web
 COPY satellites/data /satellite-data
+COPY orbits/web /orbits
 # Where the pages' "source" links point: the repository and the commit that
 # was built. CI passes the commit; a local build links to the main branch.
 ARG REPO_URL=https://github.com/larsr/haskell-wasm-demos
@@ -61,7 +63,10 @@ RUN mkdir -p /site/square /site/satellites/js/lib \
                 satellites:satellites/index.html satellites-js:satellites/js/index.html; do \
       sed -e "s|@SOURCE@|$REPO_URL/blob/$REVISION|g" -e "s|@VERSION@|$version|g" \
         "/web/${page%%:*}.html" > "/site/${page#*:}" || exit 1; \
-    done
+    done \
+ && cp -r /orbits /site/orbits \
+ && sed -i -e "s|@SOURCE@|$REPO_URL/blob/$REVISION|g" -e "s|@VERSION@|$version|g" \
+      /site/orbits/index.html /site/orbits/about.html
 
 # Stage 2: only the finished files. CI publishes these to GitHub Pages.
 FROM scratch AS site

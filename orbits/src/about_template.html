@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where will the satellite be next week?</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="lib/katex/katex.min.css">
+<style>
+  article { max-width: 760px; margin: 0 auto; padding: 8px 22px 80px; font: 17.5px/1.65 Charter, "Bitstream Charter", "Iowan Old Style", Georgia, serif; }
+  article h1, article h2, article h3 { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; line-height: 1.2; text-wrap: balance; }
+  article h1 { font-size: 34px; margin: 22px 0 14px; }
+  article h2 { font-size: 25px; margin: 64px 0 12px; }
+  article h3 { font-size: 19px; margin: 38px 0 8px; }
+  article a { color: var(--accent); }
+  figure { margin: 26px 0; }
+  figure img { display: block; width: 100%; height: auto; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+  figure.s img { max-width: 560px; margin: 0 auto; }
+  figcaption { color: var(--muted); font: 14.5px/1.5 system-ui, sans-serif; margin-top: 8px; }
+  .katex-display { overflow-x: auto; overflow-y: hidden; padding: 6px 0; margin: 20px 0; }
+  .katex { font-size: 1.12em; }
+  .where { margin: 0 0 18px; display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; }
+  .where dt { text-align: right; white-space: nowrap; } .where dd { margin: 0; }
+  .num { border-left: 4px solid var(--accent); background: var(--accentbg); padding: 10px 16px; margin: 22px 0; border-radius: 0 8px 8px 0; font-size: 16.5px; }
+  .wide { overflow-x: auto; margin: 20px 0; }
+  table { border-collapse: collapse; width: 100%; font: 15px/1.45 system-ui, sans-serif; background: var(--card); }
+  th, td { border-bottom: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .pair figure { margin: 10px 0; }
+  .toc { font: 15px/1.7 system-ui, sans-serif; color: var(--muted); }
+  @media (max-width: 640px) { .pair { grid-template-columns: 1fr; } article h1 { font-size: 28px; } article { font-size: 17px; padding: 8px 16px 60px; } .katex { font-size: 1.02em; } }
+</style>
+</head>
+<body>
+<article>
+<p class="toc"><a href="index.html">&larr; The graphs</a></p>
+<h1>Where will the satellite be next week?</h1>
+<p>More than ten thousand satellites circle the Earth, many of them only a few hundred kilometres up. To avoid collisions, or to know where to point an
+antenna, someone has to say <em>in advance</em> where each of them will be. For tomorrow this can be done to within a couple of hundred metres. For next week,
+the same method may miss by ten kilometres.</p>
+<p>Why does it get so much worse, and what would make it better? To find out, we went back to spring 2024, pretended not to know what came next,
+predicted where five satellites would go, and then looked up where they actually went. This page explains how such a prediction is made, what it is built on,
+how the results became <a href="index.html">the graphs</a>, and what they show. You don't need to know any orbital mechanics.</p>
+<p class="toc"><a href="#falling">Falling around the Earth</a> &middot; <a href="#forces">What pulls and pushes</a> &middot; <a href="#air">The air</a> &middot;
+<a href="#start">Finding the start</a> &middot; <a href="#graph">How a graph is made</a> &middot; <a href="#examples">Reading the graphs</a> &middot; <a href="#simple">A simpler model</a> &middot; <a href="#data">The data</a> &middot; <a href="#conclusions">Conclusions</a></p>
+
+<h2 id="falling">Falling around the Earth</h2>
+<p>A satellite has no engine running. It moves sideways at about 7.6 kilometres per second, and all the while it falls. But the Earth is round, so as the
+satellite falls, the ground curves away beneath it, and it never lands. That is an orbit.</p>
+<figure class="s"><img src="img/about/falling.svg" alt="The Earth with a satellite; arrows for its position, velocity and the pull of gravity"><figcaption>Without gravity the satellite would
+continue along the dotted line. Gravity bends its path into the dashed circle.</figcaption></figure>
+<p>Three arrows describe the situation. An arrow like this, with a length and a direction, is called a vector, and we write it in bold:</p>
+<dl class="where"><dt>$\mathbf{r}$</dt><dd>the <b>position</b>: from the Earth's centre to the satellite</dd>
+<dt>$\mathbf{v}$</dt><dd>the <b>velocity</b>: which way it moves, and how fast</dd>
+<dt>$\mathbf{a}$</dt><dd>the <b>acceleration</b>: how the velocity is changing, because something pulls or pushes</dd></dl>
+<p>If we know these three now, we can tell where the satellite is a moment $\Delta t$ later. It has moved a little along its velocity, and its velocity has
+turned a little towards the pull:</p>
+$$\mathbf{r}_{\text{new}} = \mathbf{r} + \mathbf{v}\,\Delta t, \qquad \mathbf{v}_{\text{new}} = \mathbf{v} + \mathbf{a}\,\Delta t .$$
+<p>Then we do the same again from the new place, and again, until a week has passed. That is the whole method. There is no formula that gives the answer directly, since
+the pull changes all the time, so a computer takes the steps one by one.</p>
+<figure><img src="img/about/steps.svg" alt="Half an orbit computed with 8 long steps and with 60 short steps"><figcaption>The same half orbit, calculated with the two equations above. Long steps cut the corners;
+short steps stay close to the true path. Our programs use a refined version of the same idea, which is accurate to about a centimetre in a week.</figcaption></figure>
+<p>So taking the steps is not the difficulty. Two other things are: we need to know the acceleration $\mathbf{a}$ everywhere along the way, and we need
+to know exactly where the satellite started. The next sections take them in turn.</p>
+
+<h2 id="forces">What pulls and pushes a satellite</h2>
+<p>The acceleration is a sum of several contributions. The Earth dominates completely, but over a week even very small pushes add up.</p>
+$$\mathbf{a} \;=\; \mathbf{a}_{\text{Earth}} + \mathbf{a}_{\text{Moon}} + \mathbf{a}_{\text{Sun}} + \mathbf{a}_{\text{light}} + \mathbf{a}_{\text{air}}$$
+<figure><img src="img/about/forces.svg" alt="Size of each acceleration on a logarithmic scale"><figcaption>Typical size of each contribution for GRACE-FO, one of our satellites, 490 km up. The Earth's round part pulls ten million
+times harder than the Moon, the Sun or the air.</figcaption></figure>
+
+<h3>The Earth, if it were a perfect ball</h3>
+<p>Then Newton's law would be enough. The pull points towards the centre and weakens with the square of the distance $r$ to it:</p>
+$$a = \frac{GM}{r^2}$$
+<p>$GM$ is a fixed number that says how strongly the Earth attracts (the gravitational constant times the Earth's mass). At 490 km this gives
+8.5 m/s&sup2;, not much less than the 9.8 we feel on the ground. Astronauts are not weightless because gravity is gone, but because they fall along with their ship.</p>
+
+<h3>The Earth as it is</h3>
+<p>The real Earth is 21 km thicker at the equator than at the poles, and has mountains, ocean trenches and rock of different density inside. A satellite feels all this
+as slightly stronger pull here and slightly weaker there. To describe it, we need a way to say where the satellite is in relation to the Earth:</p>
+<figure class="s"><img src="img/about/latlon.svg" alt="Globe showing distance r, latitude phi and longitude lambda of a satellite"><figcaption>Three numbers place the satellite: the distance $r$, the latitude $\varphi$ and the longitude $\lambda$.</figcaption></figure>
+<p>We then describe the unevenness the way a sound can be described as a sum of tones. Here the "tones" are patterns on the globe, from very coarse to very fine. Each pattern
+has two whole numbers: $n$ tells how fine it is, and $m$ how many times it repeats around the equator.</p>
+<figure><img src="img/about/patterns.svg" alt="Four patterns on a globe: n=2 m=0, n=2 m=2, n=3 m=0, n=10 m=5"><figcaption>Four of the patterns. Red means a little more pull than from a perfect ball, blue a little less (or the other way around, depending on the sign of the pattern's number).</figcaption></figure>
+<p>By adding many patterns, each in its right amount, we can build up the Earth's real gravity. Measurements from satellites tell us the amounts:</p>
+<figure class="s"><img src="img/about/geoid.svg" alt="Three world maps where more patterns give more detail"><figcaption>What the sum gives as more patterns are added, calculated from the gravity data we use. Colours show how far the sea surface would lie above or below a smooth,
+flattened Earth. South of India it is about 100 m lower.</figcaption></figure>
+<p>As a formula, it is easiest to write not the pull itself but the <em>potential</em> $U$. It tells how much energy each kilogram would gain by falling
+to this point from far away; you can think of it as depth in a valley. For a perfect ball it is simply $GM/r$. For the real Earth, each pattern adds its correction:</p>
+$$U = \frac{GM}{r}\Bigg[\,1 + \sum_{n=2}^{40} \left(\frac{R}{r}\right)^{\!n} \sum_{m=0}^{n} \underbrace{\big(C_{nm}\cos m\lambda + S_{nm}\sin m\lambda\big)}_{\text{how much, and where in east–west}}\;\underbrace{P_{nm}(\sin\varphi)}_{\text{north–south}}\Bigg]$$
+<p>It looks worse than it is. From left to right:</p>
+<ul>
+<li>The <b>1</b> is the perfect ball.</li>
+<li>The two <b>sum signs</b> $\sum$ say: go through all patterns, from the coarsest, $n=2$, to $n=40$, and for each $n$ all $m$ from 0 to $n$, and add them up.</li>
+<li>$C_{nm}$ and $S_{nm}$ are the <b>measured amounts</b>, 1,677 numbers in all, from a published gravity model called EIGEN-6S. The largest, $C_{20}$, is the flattening.</li>
+<li>The <b>cosine and sine</b> make a wave that repeats $m$ times around the globe, and $P_{nm}$ is a fixed curve that shapes the pattern from south to north.</li>
+<li>$(R/r)^n$, with $R$ the Earth's radius, makes the pattern <b>fade with height</b>. Fine patterns (large $n$) fade fastest, much as you can no longer see small details from far away.</li>
+</ul>
+<p>The pull is then the slope of this valley: it points in the direction where $U$ grows fastest, and is stronger the steeper it is. In symbols, $\mathbf{a}_{\text{Earth}} = \nabla U$.</p>
+<p class="num">At GRACE-FO's height the finest patterns, $n=40$, are weakened to 5 % of their strength at the ground. At 1,350 km, where Sentinel-6A flies, only 0.05 % is left. That is why 40 is enough for these satellites.</p>
+
+<h3>The Moon and the Sun</h3>
+<p>The Moon pulls on the satellite. But it also pulls on the Earth, and we measure the satellite's position from the Earth's centre. If both were pulled
+exactly alike we would notice nothing. What remains is the <em>difference</em> between the two pulls:</p>
+<figure><img src="img/about/tide.svg" alt="Earth, satellite and Moon with the vectors r, s and s minus r"><figcaption>The Moon pulls on the satellite and on the Earth in slightly different directions, with slightly different strength. (Not to scale: the Moon is 60 Earth radii away.)</figcaption></figure>
+$$\mathbf{a}_{\text{Moon}} = \underbrace{GM_{\text{Moon}}\,\frac{\mathbf{s}-\mathbf{r}}{|\mathbf{s}-\mathbf{r}|^3}}_{\text{pull on the satellite}} \;-\; \underbrace{GM_{\text{Moon}}\,\frac{\mathbf{s}}{|\mathbf{s}|^3}}_{\text{pull on the Earth}}$$
+<p>Here $\mathbf{s}$ goes from the Earth to the Moon, so $\mathbf{s}-\mathbf{r}$ goes from the satellite to the Moon. The bars $|\;|$ mean the length of the arrow. Each term is Newton's law again: dividing by the
+length <em>cubed</em> is dividing by the distance squared, and once more to keep only the arrow's direction. The same difference raises the tides in the sea. The Sun works in exactly the same way.</p>
+
+<h3>Sunlight</h3>
+<p>Light pushes, very gently, on whatever it hits. The push disappears when the satellite is in the Earth's shadow, about a third of every turn for a low satellite.</p>
+<figure class="s"><img src="img/about/shadow.svg" alt="Sunlight from the left, the Earth's shadow to the right, a satellite in each"><figcaption>$\nu$ is the part of the Sun that can be seen from the satellite.</figcaption></figure>
+$$a_{\text{light}} = \nu\, P\, \frac{C_r A}{m}$$
+<p>$P$ is the pressure of sunlight, about 4.6 millionths of a newton per square metre. $A$ is the area it hits, $C_r$ says how much of the light bounces back, and dividing by the mass $m$ gives
+the acceleration. Large, light satellites are pushed the most.</p>
+
+<h2 id="air">The air: where it gets difficult</h2>
+<p>There is air even 500 km up, though incredibly little: a cube ten kilometres on a side holds about one kilogram. But the satellite runs into it at almost 8 km/s, around the clock.</p>
+<figure><img src="img/about/drag.svg" alt="A satellite with front area A and mass m moving through thin air"></figure>
+<p>In one second the satellite sweeps through a tube with cross-section $A$ and length $v'$, its speed through the air. If each cubic metre holds $\rho$ kilograms, it hits
+$\rho A v'$ kilograms of air per second, and has to speed up that air to about its own speed. So the braking force is about $\rho A v' \times v'$:</p>
+$$a_{\text{air}} = \tfrac12\, \rho\, \frac{C_d A}{m}\, v'^2$$
+<p>The number $C_d$, the <b>drag coefficient</b>, contains the details of how the molecules bounce (the ½ is there by tradition). The braking always points straight backwards.</p>
+<p class="num">For GRACE-FO, which weighs 600 kg, the braking force is normally less than the weight of a grain of rice. Leave it out, and the prediction misses by about 100 km after a week.</p>
+
+<h3>Braking makes it go ahead</h3>
+<p>Here is something that seems wrong at first: a satellite that is braked gets <em>ahead</em> of where it would have been. The braking makes it sink. While sinking it gains more speed than
+the air took, as a sledge does going downhill, and the lower orbit is also shorter. So if our calculation has <b>too much</b> air, the predicted satellite runs ahead of the real one. With <b>too little</b> air it falls behind.</p>
+<figure class="s"><img src="img/about/ahead.svg" alt="A predicted orbit that sinks and gets ahead of the real satellite"><figcaption>A prediction with too much air (strongly exaggerated).</figcaption></figure>
+<p>It also explains why errors grow so fast. If the braking is wrong by a small constant amount $\delta a$, the satellite's speed becomes more and more wrong, and the distance it is off grows with the <em>square</em> of the time $t$:</p>
+$$\text{distance off} \approx \tfrac32\,\delta a\; t^2$$
+<p class="num">If the air density is wrong by 10 % for GRACE-FO, this gives 0.3 km after one day, 2.6 km after three, and 14 km after seven. Keep these numbers in mind when you look at the graphs.</p>
+
+<h3>Why the density is so hard to know</h3>
+<p>All quantities in the drag formula are steady, except the density $\rho$. High up, the air is heated from above, and what heats it is the Sun. Heat makes the atmosphere swell, like dough rising, and
+lifts denser air up to where the satellites are. It happens in two ways:</p>
+<ul>
+<li><b>Ultraviolet light and X-rays</b> from the Sun are absorbed by the air above 100 km. They vary over the Sun's 27-day rotation, and over its 11-year cycle.</li>
+<li><b>Solar storms</b>: the Sun sometimes throws out clouds of charged gas. When one hits the Earth's magnetic field, it drives electric currents through the upper atmosphere near the poles and heats it
+in a few hours. The same events give northern lights.</li></ul>
+<figure><img src="img/about/profile.svg" alt="Air density against height for a calm Sun, an active Sun, and during the May 2024 storm"><figcaption>At 490 km there was ten times more air in April 2024 than in December 2019, when the Sun was calm, and three times more again during the storm of 10&ndash;11 May 2024.
+(Each step along the bottom is ten times more than the one before.)</figcaption></figure>
+
+<h3>How the density is calculated</h3>
+<p>Hardly anyone measures the density along the way, so it has to be calculated. The starting point is simple: air thins out with height because each layer is held up by the pressure below it. Climb a certain distance $H$,
+and the density drops to about a third (by the factor $e \approx 2.7$):</p>
+$$\rho(h) = \rho_0\, e^{-(h-h_0)/H}, \qquad H = \frac{kT}{\mathfrak{m} g}$$
+<p>$\rho_0$ is the density at some height $h_0$ where we know it. $H$ is larger when the temperature $T$ is high, and when the molecules are light ($\mathfrak{m}$ is the mass of one molecule, $g$ the strength of gravity,
+and $k$ a constant of nature). This is the swelling, as a formula.</p>
+<p class="num">Most of the air at 490 km is single oxygen atoms. At 1,000 K they thin out with $H \approx 60$ km, at 1,300 K with $H \approx 80$ km. Over the climb from 120 to 490 km, that makes the air about four times denser at the top, for only 30 % more heat.</p>
+<p>A <b>density model</b> thus mostly consists of rules for the temperature: how it depends on height, latitude, time of day (the air is warmest in the afternoon), season, the Sun's radiation and storms. It then adds up the gases, each
+with its own $H$. The rules contain a hundred numbers or more, which have been adjusted to decades of measurements: how quickly old satellites sank, instruments that counted molecules, and sensitive accelerometers. We use three well-known ones. They are formulas, not collections of data: put in a place, a time and the state of the Sun, and out comes a density.</p>
+<div class="wide"><table>
+<tr><th>Model</th><th>What the name means</th><th>What it needs to know about the Sun</th></tr>
+<tr><td>NRLMSISE-00</td><td>From the US <b>N</b>aval <b>R</b>esearch <b>L</b>aboratory. <b>M</b>ass <b>S</b>pectrometer and <b>I</b>ncoherent <b>S</b>catter radar are the two kinds of instruments it was first built on, <b>E</b> says that it reaches out into the exosphere, the outermost air, and 00 is the year 2000. The most widely used.</td><td>F10.7 and Ap</td></tr>
+<tr><td>DTM2000</td><td><b>D</b>rag <b>T</b>emperature <b>M</b>odel, made in France. Built largely on how satellites have been braked.</td><td>F10.7 and Kp</td></tr>
+<tr><td>JB2008</td><td><b>J</b>acchia and <b>B</b>owman. Luigi Jacchia made the first such models in the 1960s, from how satellites sank; Bruce Bowman and others at the US Air Force Space Command renewed them in 2008.</td><td>F10.7, three more radiation indices (S10, M10, Y10), and Dst for storms</td></tr>
+</table></div>
+
+<h3>What is measured: the space weather</h3>
+<p>The models are told the state of the Sun and the magnetic field through a few numbers, called indices:</p>
+<div class="wide"><table>
+<tr><th>Index</th><th>What it is</th><th>From</th></tr>
+<tr><td>F10.7</td><td>Radio noise from the Sun at 10.7 cm wavelength, measured once a day on the ground. It rises and falls with the ultraviolet light, which cannot be seen from the ground.</td><td>Penticton, Canada</td></tr>
+<tr><td>Kp and Ap</td><td>How much the Earth's magnetic field shakes, every three hours, from 13 observatories. Kp goes from 0 to 9; from 5 it is called a storm. Ap is the same on a scale that keeps growing, up to 400.</td><td>GFZ Potsdam</td></tr>
+<tr><td>S10, M10, Y10</td><td>Ultraviolet light and X-rays, measured by satellites.</td><td>Space Environment Technologies</td></tr>
+<tr><td>Dst</td><td>How much a storm weakens the magnetic field at the equator, every hour.</td><td>Kyoto; used through JB2008's storm file</td></tr>
+</table></div>
+<p>So yes, the storms are essential, and we have collected this data, both as it was <b>measured</b> and as it was <b>forecast</b> at the time. The US Air Force and NOAA issue a forecast every evening for the next three days.
+On 9 May 2024 it said that Ap would be 25, 90 and 30 on the following days. It became 105, 271 and 53. We knew a storm was coming, but not how large.</p>
+<p>GRACE-FO is special. It carries an accelerometer, so sensitive that it feels the air braking the satellite. Turn the drag formula around, and out comes the true density along its path. That gives us an answer key:</p>
+<figure><img src="img/about/storm.svg" alt="Kp and air density at GRACE-FO 8 to 15 May 2024, measured and from three models"><figcaption>The storm of May 2024. The measured density (purple) rose almost fivefold within hours. All three models knew the measured space weather, and still reacted differently: JB2008 almost reached the top but
+cooled too soon, DTM2000 stayed too low, and NRLMSISE-00, which is here given one Ap value per day, changes only at midnight.</figcaption></figure>
+
+<h3 id="leftout">What else is out there?</h3>
+<p>We have counted the largest forces, but there are more. These are the ones we know of and have left out, with their rough size compared with the air's braking of GRACE-FO, about 0.2 millionths of a m/s&sup2;:</p>
+<div class="wide"><table>
+<tr><th>What</th><th>How it acts</th><th>Rough size</th></tr>
+<tr><td>Winds high up</td><td>We let the air turn with the Earth, and nothing more. See below.</td><td>a few per cent of the braking, 10&ndash;25 % at moments in a storm</td></tr>
+<tr><td>Tides in the ground</td><td>The Moon and Sun lift the solid Earth by some tens of centimetres, which changes its gravity.</td><td>about as large as the braking, but it pushes back and forth and mostly cancels</td></tr>
+<tr><td>Tides in the sea</td><td>Water that moves has gravity too.</td><td>about a tenth of that</td></tr>
+<tr><td>Light and heat from the Earth</td><td>The Earth reflects sunlight and glows with heat, which pushes upwards.</td><td>about a tenth of the braking</td></tr>
+<tr><td>The satellite's shape</td><td>Ours is a ball. A real one has sides and solar panels, shows a different face to the Sun as it turns, and radiates its own heat unevenly.</td><td>tens of per cent of the push of sunlight</td></tr>
+<tr><td>Einstein's corrections</td><td>Gravity is not exactly Newton's.</td><td>about a tenth of the braking, but nearly constant</td></tr>
+<tr><td>Weather and water</td><td>Air, snow and groundwater move around, and their gravity with them.</td><td>about a hundredth of the braking</td></tr>
+</table></div>
+<p>And <b>tsunamis</b>? Their own pull on a satellite is negligible, but they do reach it in another way. A tsunami lifts the air above it by only centimetres, but over hundreds of kilometres. The wave travels upwards and grows as the air thins out. After the earthquake off Japan in 2011,
+the satellite GOCE felt it in the air at 270 km. Large volcanic eruptions and even ordinary thunderstorms and mountain winds send up such waves. They make the density uneven, but matter little for where the satellite is next week.</p>
+<p>The sizes in the table are textbook estimates, not our own measurements. The framework lets us test each one: add it, and see if the predictions get better.</p>
+
+<h3 id="wind">Does it blow up there?</h3>
+<p>Yes, and hard. The air is thin, but it moves: from the warm day side to the cold night side, and around the poles, where storms drive it. What brakes the satellite is its speed <em>through the air</em>, $v'$ in the formula above. With the wind in its face it is braked more, with the wind at its back less:</p>
+$$\text{change in braking} \approx 2\,\frac{\text{headwind}}{\text{speed}} \qquad \text{for example}\quad 2 \times \frac{300\ \text{m/s}}{7600\ \text{m/s}} \approx 8\,\%$$
+<p>Wind from the side hardly changes the braking, but pushes the satellite a little sideways.</p>
+<p>GRACE-FO has measured the side wind. In May 2024 it was typically 40 m/s at low and middle latitudes and 110 m/s near the poles. During the storm on 10&ndash;11 May it passed 1,000 m/s at moments. These measurements come from TU Delft. Our density data from TU Graz contains no wind.</p>
+<p>Why only the side wind? A wind from behind and thinner air feel exactly the same to the satellite: both brake it less. With one instrument they cannot be told apart. So part of what we call "measured density" may really be headwind. There are models of the full wind, such as HWM14, and trying one is on our list.</p>
+
+<h2 id="start">Finding the start: what the past tells us</h2>
+<p>The satellites carry GPS receivers, like the one in your phone but far better. From them, Graz University of Technology has calculated where each satellite was, every ten seconds, to within a few centimetres.
+These positions play two roles here. Those from <em>before</em> the moment of prediction tell us how the satellite moves. Those from <em>after</em> are the right answer, which we put aside until the prediction is done.</p>
+<div class="wide"><table>
+<tr><th>Satellite</th><th class="n">Height</th><th>What it does</th></tr>
+<tr><td>Swarm A (Swarm-1)</td><td class="n">480 km</td><td>measures the magnetic field</td></tr>
+<tr><td>GRACE-FO 1</td><td class="n">490 km</td><td>measures gravity; has the accelerometer</td></tr>
+<tr><td>Swarm B (Swarm-2)</td><td class="n">515 km</td><td>measures the magnetic field</td></tr>
+<tr><td>Sentinel-1A</td><td class="n">700 km</td><td>radar images; often adjusts its orbit with thrusters</td></tr>
+<tr><td>Sentinel-6A</td><td class="n">1,350 km</td><td>measures the sea level; almost no air up there</td></tr>
+</table></div>
+<p>One might think it is enough to take the last known position and velocity and calculate from there. But the smallest error in velocity grows, and we do not know the drag coefficient $C_d$. So we use the whole last day. We guess a start, calculate the
+24 hours, compare with the 289 positions and velocities we have (one every five minutes), and adjust the guess until the misfit is as small as possible:</p>
+$$\text{choose } \mathbf{r}_0,\ \mathbf{v}_0,\ C_d \ \text{ to make }\ \sum_{i=1}^{289} \big|\,\mathbf{r}_{\text{calculated}}(t_i) - \mathbf{r}_{\text{measured}}(t_i)\,\big|^2 \ \text{ as small as possible.}$$
+<figure><img src="img/about/fit.svg" alt="A curve that misses measured points, and one that passes through them"><figcaption>The principle, with made-up points. The sum adds the squares of all red lines. (The real calculation counts the misfit in velocity as well.)</figcaption></figure>
+<p>This method is called <b>least squares</b>. In our case it leaves a misfit of a few metres. It has a useful side effect: if the density model always gives 20 % too much air, the fit simply chooses a smaller $C_d$, and the braking becomes right anyway.
+So a <em>constant</em> error in the model does no harm. What hurts is when the density <em>changes</em> and the model does not follow.</p>
+
+<h2 id="graph">From predictions to a graph</h2>
+<p>We chose 56 days between 1 April and 30 June 2024. For every day and satellite we took the 24 hours before midnight, fitted the start, and calculated seven days ahead. That makes 280 starts (one failed, because the data has a gap). Then we compared with the truth every 20 minutes.</p>
+<p>An error has a direction too. We split it as seen from the satellite:</p>
+<figure class="s"><img src="img/about/rtn.svg" alt="The error split into radial, along-track and cross-track"><figcaption>For GRACE-FO after three days, the error is typically over a kilometre along the track, but only some ten metres up or down, and to the side.</figcaption></figure>
+<p>Almost all of it is along the track: the satellite follows the predicted path, but arrives too early or too late. That is just what wrong air does.</p>
+<p>The figure below shows how one line in the graphs comes about, with GRACE-FO as the example. Every prediction gives a curve (1). All 56 together make a bundle (2), where a few made just around the storm are far worse than the rest. To sum up the bundle we
+take the <b>median</b>: at each moment, half of the predictions were better and half were worse. Unlike an average, it is not dragged along by a few extreme days.</p>
+<figure class="s"><img src="img/about/graph.svg" alt="One prediction's error, all 56, and the same on a logarithmic scale"><figcaption>The third panel shows the same as the second, but each step upwards means ten times more. The small errors of the first day become visible, and one can compare lines that differ a hundredfold. Most graphs here are drawn this way.</figcaption></figure>
+
+<h3>Changing one thing at a time</h3>
+<p>To find out <em>what</em> causes the error, we made each prediction in up to nine ways that differ in a single respect:</p>
+<ul>
+<li>Each of the three density models, with the <b>forecast</b> space weather. This is what could really have been done that evening.</li>
+<li>The same three, with the <b>actual</b> space weather. Not possible in reality, but the difference shows what the weather forecast costs.</li>
+<li>With the <b>measured density</b> (GRACE-FO only). This is as if we had a perfect density model and a perfect forecast.</li>
+<li>With <b>no air</b> at all, to see how much air matters.</li>
+<li>With <b>SGP4</b>, a simple method from the 1960s&ndash;80s which is still used with the orbit data published for all satellites. It is a ready-made formula with the Earth's flattening and a rough, unchanging atmosphere.</li>
+</ul>
+
+<h2 id="examples">Reading the graphs</h2>
+<p>Here are six questions, each with its graph and the answer we read from it. The headings open the live graph, where you can hover over the lines and change the choices.</p>
+
+<h3><a href="index.html@growth@">How fast does the error grow?</a></h3>
+<figure><img src="img/growth.png" alt="Error against lead time for five methods" loading="lazy"></figure>
+<p>Time runs to the right, from the moment of prediction to a week later, and low is good. The three density models stay close together: 100&ndash;200 metres after a day, a little over a kilometre after three, 7&ndash;9 after a week. This is about what we
+calculated above for air that is 10 % wrong. The red line, SGP4, is ten times higher, and by the end not far below leaving out the air altogether.</p>
+
+<h3><a href="index.html@density@">What if we knew the density exactly?</a></h3>
+<figure><img src="img/density.png" alt="GRACE-FO error with modelled and measured density" loading="lazy"></figure>
+<p>Only GRACE-FO here, since only it measures the density. Compare the purple line with the others. After three days it is at 0.24 km, while the best model is at 1.3 km: five times better. Everything else in the calculation is the same. So most of the error comes from the density.</p>
+
+<h3><a href="index.html@forecast-storm@">How much does a wrong space-weather forecast cost?</a></h3>
+<figure><img src="img/forecast-storm.png" alt="Forecast against actual weather during storms" loading="lazy"></figure>
+<p>This shows only days with storms. Lines of the same colour belong together: dotted with the forecast, solid with the true weather. The distance between them is the price of not knowing. During the first two days it is small. After three days JB2008 is almost twice as good with the true weather.
+But even then it is far from the purple line above. A better forecast helps; a better density model would help more. (The small jumps appear when a prediction runs out of data to compare with.)</p>
+
+<h3><a href="index.html@bias@">Are the predictions ahead or behind?</a></h3>
+<figure><img src="img/bias.png" alt="Signed along-track error by cut-off day" loading="lazy"></figure>
+<p>This graph is different: each point is a day on which a prediction was made, and shows how it did three days later. Above zero the prediction was ahead (too much air), below it was behind (too little). Days with storms are shaded.</p>
+<p>Look at the sharp swing in May. Predictions made just before the storm fell 10&ndash;30 km behind: the real air became much denser than calculated. Those made right after the peak ran just as far <em>ahead</em>. We believe this is the side effect of the fit: $C_d$ was adjusted to a day in the middle
+of the storm, when the models had too little air, and then stayed too high when the air calmed down.</p>
+
+<h3><a href="index.html@sats@">Which satellites are hardest?</a></h3>
+<figure><img src="img/sats.png" alt="Three-day error for each satellite" loading="lazy"></figure>
+<p>The error after three days, with one group of bars per satellite. It follows the height. Swarm A, the lowest, is the hardest. Sentinel-6A, at 1,350 km, is predicted to within about 50 metres, because there is almost no air there to be wrong about.</p>
+
+<h3><a href="index.html@map-1d@">Does it matter where the satellite is?</a></h3>
+<div class="pair"><figure><img src="img/map-1d.png" alt="Map of the error after one day" loading="lazy"><figcaption>After 1 day</figcaption></figure>
+<figure><img src="img/map-7d.png" alt="Map of the error after seven days" loading="lazy"><figcaption>After 7 days, with the same colours</figcaption></figure></div>
+<p>Each box is coloured by the median error when a satellite was above it. With <em>Map colours: Fixed</em>, a colour means the same error in both maps, and the change from yellow to red is the growth over the week. Within each map there is no pattern, only scatter. That makes sense: the error
+is built up over many turns around the globe, so where the satellite happens to be at the end says little.</p>
+
+<h3>Some traps</h3>
+<ul>
+<li><b>A dip is not a success.</b> In the curve for a single prediction, the error can drop sharply for a moment. It is just passing zero on its way from ahead to behind.</li>
+<li><b>Compare like with like.</b> The measured density exists only for GRACE-FO. Choose only that satellite before comparing it with the models.</li>
+<li><b>Few storms.</b> Only 17 of the 56 days count as storms, and one of them was the largest in twenty years. Hover over a point to see how many predictions are behind it.</li>
+<li><b>Thrusters.</b> When a satellite fires its thrusters, no calculation can foresee it. We look for such moments in the true orbits, and leave out what comes after them.</li>
+</ul>
+
+<h2 id="simple">Can a simpler model do it?</h2>
+<p>The three density models contain between a hundred and a thousand fitted numbers each. How far does one get with only a few? We made our own, with 16. It keeps the physics and little else:</p>
+<ol>
+<li>High up, the air has one temperature. It depends on F10.7, on the storms of the last hours, and on how near the warm spot of the afternoon is.</li>
+<li>Oxygen, helium and nitrogen each thin out with height by their own weight, as in the formula for $H$ above.</li>
+<li>The whole swells and shrinks a little with the seasons.</li>
+</ol>
+<p>The 16 numbers were adjusted until the model agreed as well as possible with densities that two earlier satellites, CHAMP and GRACE, measured from 2001 to 2017. The result makes sense: the warm spot follows 2.5 hours behind the Sun, and
+the heat of a storm fades in about 10 hours.</p>
+<h3>Never test on what you have practised on</h3>
+<p>A model can always be adjusted to fit data it has seen, as a pupil can learn the answers to last year's exam by heart. That says nothing about next year. So we divide the years:</p>
+<div class="wide"><table>
+<tr><th>Years</th><th>Used for</th></tr>
+<tr><td>2001&ndash;2017</td><td><b>Training</b>: the numbers in the model are adjusted to this, and only this</td></tr>
+<tr><td>2018&ndash;2023</td><td><b>Validation</b>: for choosing between ideas</td></tr>
+<tr><td>April&ndash;June 2024</td><td>The study on this page. We have looked at it so often that it no longer counts as a test</td></tr>
+<tr><td>2025&ndash;2026</td><td><b>Test</b>: looked at only when the model is finished</td></tr>
+</table></div>
+<p>This is how the models did on the test, GRACE-FO from January 2025 to August 2026. A constant error does no harm, as we saw, so what counts is how well a model follows the <em>change</em> of the density from one day to the next:</p>
+<div class="wide"><table>
+<tr><th>Model</th><th class="n">Fitted numbers</th><th class="n">Typical error in a day's change</th><th class="n">On days with a storm</th></tr>
+<tr><td>JB2008</td><td class="n">about 120</td><td class="n">7 %</td><td class="n">17 %</td></tr>
+<tr><td>NRLMSISE-00, with Ap every three hours</td><td class="n">about 1,200</td><td class="n">9 %</td><td class="n">26 %</td></tr>
+<tr><td><b>Ours</b></td><td class="n">16</td><td class="n">10 %</td><td class="n">30 %</td></tr>
+<tr><td>NRLMSISE-00, with one Ap per day</td><td class="n">about 1,200</td><td class="n">10 %</td><td class="n">29 %</td></tr>
+<tr><td>DTM2000</td><td class="n">about 280</td><td class="n">10 %</td><td class="n">21 %</td></tr>
+</table></div>
+<p>Sixteen numbers do about as well as two of the big models. JB2008 is better, above all in storms, and a likely reason is what it is told: it gets Dst and three extra measures of the Sun's radiation, while the others make do with F10.7 and Kp or Ap. So is JB2008 the one to use?</p>
+<h3>The final exam: where was the satellite?</h3>
+<p>Following the density is only half of it. What we want is the position. So we made new predictions, from every fourteenth day from 2022 to July 2026, for the three low satellites. This is the test period, 2025 to July 2026. The table shows the median error in kilometres:</p>
+<div class="wide"><table>
+<tr><th>Model</th><th class="n">True weather,<br>3 days</th><th class="n">True weather,<br>7 days</th><th class="n">Forecast weather,<br>3 days</th><th class="n">Forecast weather,<br>7 days</th></tr>
+<tr><td>NRLMSISE-00, one Ap per day</td><td class="n">1.2</td><td class="n">7.0</td><td class="n">1.9</td><td class="n">11.7</td></tr>
+<tr><td>NRLMSISE-00, Ap every three hours</td><td class="n">1.2</td><td class="n">7.0</td><td class="n">&ndash;</td><td class="n">&ndash;</td></tr>
+<tr><td>JB2008</td><td class="n">1.5</td><td class="n">7.2</td><td class="n">1.6</td><td class="n">10.4</td></tr>
+<tr><td><b>Ours</b></td><td class="n">1.7</td><td class="n">9.2</td><td class="n">1.7</td><td class="n">9.7</td></tr>
+<tr><td>DTM2000</td><td class="n">1.7</td><td class="n">12.0</td><td class="n">3.1</td><td class="n">17.4</td></tr>
+</table></div>
+<p class="num">110 predictions with the true weather, but only 68 with the forecast, since we have no forecasts for 2026. Compare models within a column, not across. With this few predictions, differences of a few tenths of a kilometre may be chance.</p>
+<p>The order is not the same as before. The model that follows the density best is not clearly the one that gives the best position, and no model wins everywhere. For GRACE-FO, the measured density gives 0.2 km after three days, where the best model gives 1.0. So there is plenty of room for something better.</p>
+<p>Spring 2024, the period in the graphs, is also new to our model: <a href="index.html@simple@">compare it with the others there</a>.</p>
+<p>There is a lesson in this too. In the validation years our small model had the lowest median of all after three and seven days. In the test years it did not. Had we stopped earlier, we would have fooled ourselves.</p>
+<p>JB2008 also has a weakness that three months of data did not show. In July and August 2024 it gives ten times too little air at GRACE-FO. One of its formulas uses the difference between two of the solar indices, and that summer the difference was larger than in any earlier year since 2000.</p>
+
+<h2 id="data">The data, file by file</h2>
+<p>Everything is free, and none of it needs an account. This is what the files contain:</p>
+<div class="wide"><table>
+<tr><th>Data</th><th>From</th><th>Each line holds</th><th>How often</th><th>Years</th></tr>
+<tr><td>Precise orbits</td><td>TU Graz</td><td>time, position (x, y, z), velocity (x, y, z)</td><td>10 s</td><td>2002 to now</td></tr>
+<tr><td>Measured density</td><td>TU Graz</td><td>time, longitude, latitude, height, local time, density. No wind.</td><td>5&ndash;10 s</td><td>2001 to now</td></tr>
+<tr><td>Space weather (SW-All)</td><td>CelesTrak</td><td>Kp and Ap for each three hours, F10.7 for the day and averaged over 81 days</td><td>a day</td><td>1957 to now</td></tr>
+<tr><td>Solar indices (SOLFSMY)</td><td>Space Environment Technologies</td><td>F10, S10, M10 and Y10, for the day and averaged</td><td>a day</td><td>1997 to now</td></tr>
+<tr><td>Storm heating (DTCFILE)</td><td>Space Environment Technologies</td><td>how many degrees storms have warmed the air, for JB2008</td><td>an hour</td><td>1997 to now</td></tr>
+<tr><td>Forecasts (RSGA)</td><td>US Air Force and NOAA</td><td>a text report with F10.7 and Ap expected for the next three days</td><td>a day</td><td>we have 2022&ndash;2025</td></tr>
+<tr><td>Gravity (EIGEN-6S)</td><td>GFZ and CNES</td><td>$n$, $m$, $C_{nm}$, $S_{nm}$, and how they drift with time</td><td>&ndash;</td><td>&ndash;</td></tr>
+<tr><td><i>Not used yet:</i> side wind</td><td>TU Delft</td><td>time, place, speed and direction of the side wind at GRACE-FO</td><td>10 s</td><td>2023 to April 2026</td></tr>
+</table></div>
+<p>NRLMSISE-00, DTM2000, JB2008 and SGP4 are not in the table, because they are formulas and not data.</p>
+
+<h2 id="conclusions">What we can conclude</h2>
+<ol>
+<li><b>The air density limits the predictions.</b> Gravity, the Moon, the Sun and the calculation itself are known well enough. With the true density, a three-day prediction for GRACE-FO is off by 240 metres instead of 1.3&ndash;2.4 kilometres.</li>
+<li><b>Better models matter more than better weather forecasts</b>, though both help. With perfect weather data the models are still about five times worse than the measured density.</li>
+<li><b>Of the three models, JB2008 did best in spring 2024</b> when given the true space weather, but not in 2025&ndash;2026. With forecast weather in storms it did worst, at least with the simple way we turned the forecast into the storm data it wants.</li>
+<li><b>Storms first put predictions behind, then ahead.</b> Fitting to the last 24 hours is good in calm weather, but misleading when the weather has just changed. This may be possible to improve.</li>
+<li><b>Height matters most.</b> Above about 1,000 km, a week can be predicted to within a few hundred metres.</li>
+</ol>
+<p>Some caution is needed. The graphs show five satellites over three months, close to the peak of the Sun's activity, when the air is hardest to predict. Our starts come from the best orbit data there is; from radar alone the result would be worse. We treat each satellite as a ball
+with a fixed area, although it is really a box with solar panels. And we have left out some small effects, such as the tides of the solid Earth and light reflected from the Earth.</p>
+
+<h3>Can the calculation be trusted?</h3>
+<p>The predictions were made with <a href="https://www.orekit.org/">Orekit</a>, an orbit library used in the space industry. To be sure that we understood it, we wrote the same calculation again from scratch, in another programming language, Haskell. From the same start, the two
+differ by 8 mm after seven days, when both take short steps. The Haskell version still gets the Earth's rotation and the positions of the Sun and the Moon from Orekit.</p>
+
+<p><a href="index.html">Now try the graphs yourself &rarr;</a></p>
+<p class="toc"><a href="../">lambda invaders</a> · <a href="../square/">rotating square</a> · <a href="../satellites/">satellites on a globe</a> · <a href="@SOURCE@/orbits">source @VERSION@</a></p>
+</article>
+</body>
+</html>

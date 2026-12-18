@@ -17,9 +17,17 @@ and drawn on an HTML canvas:
   C++, Rust and JavaScript, natively and as WebAssembly.
 - [`square/Main.hs`](square/Main.hs): a rotating square.
 
+And a study with interactive graphs:
+
+- [`orbits/`](orbits/): **how well can we predict where a satellite will be?**
+  Predictions a week ahead, compared with where the satellites went, and
+  [an explanation from the beginning](https://larsr.github.io/haskell-wasm-demos/orbits/about.html).
+  The physics is also a Haskell library, [`orbits/hs/`](orbits/hs/), checked against Orekit.
+
 Play them at <https://larsr.github.io/haskell-wasm-demos/> (the square is at
 [`square/`](https://larsr.github.io/haskell-wasm-demos/square/), the satellites at
-[`satellites/`](https://larsr.github.io/haskell-wasm-demos/satellites/)). The "source"
+[`satellites/`](https://larsr.github.io/haskell-wasm-demos/satellites/), the study at
+[`orbits/`](https://larsr.github.io/haskell-wasm-demos/orbits/)). The "source"
 link in the corner of each page goes to the code of the commit it was built from.
 
 ## Run it locally
