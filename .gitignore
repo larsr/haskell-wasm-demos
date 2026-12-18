@@ -1,7 +1,7 @@
-data/
-out/
+/data/
+/out/
 _shots/
 __pycache__/
-check/
+/check/
 hs/build/
-cases/
+/cases/
