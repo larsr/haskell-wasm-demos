@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Moved to satellites/predictions/</title>
+<!-- The study of predictions was at /orbits/; this page, served there as
+     index.html and about.html, forwards to the same page and view at its new address. -->
+<script>
+  const page = location.pathname.endsWith('about.html') ? 'about.html' : '';
+  location.replace('../satellites/predictions/' + page + location.hash);
+</script>
+<meta http-equiv="refresh" content="0; url=../satellites/predictions/">
+</head>
+<body><p>This page has moved to <a href="../satellites/predictions/">satellites/predictions/</a>.</p></body>
+</html>

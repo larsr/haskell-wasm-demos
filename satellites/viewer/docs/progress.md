@@ -4,7 +4,7 @@ Newest first. Plan: [satellites-plan.md](satellites-plan.md).
 
 ## 17:55 UTC — Both versions run; first benchmarks (on test data)
 
-**The Haskell version works** (`satellites/Main.hs` + `Sgp4.hs`, only `base`): textured Earth
+**The Haskell version works** (`satellites/viewer/Main.hs` + `Sgp4.hs`, only `base`): textured Earth
 with day and night from the Sun's position, all satellites coloured by kind of orbit, drag
 to turn, wheel to zoom, click a satellite for its orbit (blue) and ground track (orange),
 name, height, period, position; time at 1×, 60×, 600×; group menu; live data button.
@@ -57,7 +57,7 @@ positions into it every frame, and WebGL2 reads it directly
 All WebGL calls are Haskell FFI imports. In headless Chromium with software rendering:
 computing 16 000 made-up circular orbits takes **1.7 ms per frame** in Haskell-wasm.
 
-**SGP4 + SDP4 in Haskell: done and verified** (`satellites/Sgp4.hs`, ~800 lines, a port of
+**SGP4 + SDP4 in Haskell: done and verified** (`satellites/viewer/Sgp4.hs`, ~800 lines, a port of
 satellite.js 7.2, no packages beyond `base`).
 
 - Vallado's 33 test satellites (near-Earth, deep space, resonant, Lyddane, decaying), 710

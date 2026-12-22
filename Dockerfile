@@ -22,9 +22,9 @@ RUN . /root/.ghc-wasm/env \
  && npm install --prefix /js globe.gl@2.46.2 satellite.js@7.2.0
 
 WORKDIR /src
-COPY square/Main.hs square/Main.hs
-COPY invaders/Main.hs invaders/Main.hs
-COPY satellites/Main.hs satellites/Sgp4.hs satellites/
+COPY demos/square/Main.hs square/Main.hs
+COPY demos/invaders/Main.hs invaders/Main.hs
+COPY satellites/viewer/Main.hs satellites/viewer/Sgp4.hs satellites/
 
 # For each program:
 # 1. Compile to a library (no main of its own) that exports "main".
@@ -38,35 +38,41 @@ RUN . /root/.ghc-wasm/env \
       || exit 1; \
     done
 
-# The site: the game at the top, the square in square/, the satellites in
-# satellites/ with their JavaScript version in satellites/js/, and the study
-# of orbit predictions (finished pages and data, nothing to compile) in orbits/.
-COPY web /web
-COPY satellites/data /satellite-data
-COPY orbits/web /orbits
+# The site: the game at the top, the square in square/, the satellite viewer
+# in satellites/ with its JavaScript version in satellites/js/, and the study
+# of satellite predictions (finished pages and data, nothing to compile) in
+# satellites/predictions/. The old address orbits/ forwards there.
+COPY web/load.js /web/load.js
+COPY demos/invaders/index.html /web/invaders.html
+COPY demos/square/index.html /web/square.html
+COPY satellites/viewer/web /web/satellites
+COPY satellites/viewer/data /satellite-data
+COPY satellites/predictions/web /predictions
+COPY satellites/predictions/moved /moved
 # Where the pages' "source" links point: the repository and the commit that
 # was built. CI passes the commit; a local build links to the main branch.
 ARG REPO_URL=https://github.com/larsr/haskell-wasm-demos
 ARG REVISION=main
-RUN mkdir -p /site/square /site/satellites/js/lib \
+RUN mkdir -p /site/square /site/satellites/js/lib /site/orbits \
  && cp -r /wasi/node_modules/@bjorn3/browser_wasi_shim/dist /site/wasi \
  && cp /web/load.js /site/ \
  && cp /out/invaders.wasm /out/invaders.js /site/ \
  && cp /out/square.wasm /out/square.js /site/square/ \
- && cp /out/satellites.wasm /out/satellites.js /web/satellites-data.js /site/satellites/ \
+ && cp /out/satellites.wasm /out/satellites.js /web/satellites/satellites-data.js /site/satellites/ \
  && cp -r /satellite-data /site/satellites/data && rm /site/satellites/data/README.md /site/satellites/data/fetch.sh \
  && cp /js/node_modules/globe.gl/dist/globe.gl.min.js /site/satellites/js/lib/ \
  && cp -r /js/node_modules/satellite.js/dist /site/satellites/js/lib/satellite.js \
  && find /site/satellites/js/lib -name '*.d.ts' -delete \
+ && cp -r /predictions /site/satellites/predictions \
+ && cp /moved/index.html /site/orbits/index.html && cp /moved/index.html /site/orbits/about.html \
  && version=$(echo "$REVISION" | cut -c1-7) \
  && for page in invaders:index.html square:square/index.html \
-                satellites:satellites/index.html satellites-js:satellites/js/index.html; do \
+                satellites/index:satellites/index.html satellites/js:satellites/js/index.html; do \
       sed -e "s|@SOURCE@|$REPO_URL/blob/$REVISION|g" -e "s|@VERSION@|$version|g" \
         "/web/${page%%:*}.html" > "/site/${page#*:}" || exit 1; \
     done \
- && cp -r /orbits /site/orbits \
  && sed -i -e "s|@SOURCE@|$REPO_URL/blob/$REVISION|g" -e "s|@VERSION@|$version|g" \
-      /site/orbits/index.html /site/orbits/about.html
+      /site/satellites/predictions/index.html /site/satellites/predictions/about.html
 
 # Stage 2: only the finished files. CI publishes these to GitHub Pages.
 FROM scratch AS site

@@ -95,13 +95,13 @@ of the fit and the predicted time.
 
 ## Running
 
-    docker build -t orbit-eval .
+    docker build -t satellites-orekit .
     src/fetch_orbits.sh                  # precise orbits and densities
     # space weather: see data/sw (CelesTrak SW-All.csv/.txt, SET SOLFSMY/DTCFILE,
     # SWPC warehouse 2024_RSGA.tar.gz unpacked in data/sw/rsga)
     src/batch.sh                         # all jobs, 4 at a time (~9 h)
     src/spring_models.sh                 # the methods in Haskell, to out/hs-spring
-    docker run --rm -v $PWD:/work -w /work/src orbit-eval python prep.py
+    docker run --rm -v $PWD:/work -w /work/src satellites-orekit python prep.py
     # then serve web/ with any static web server
 
 ## The Haskell library
@@ -134,7 +134,7 @@ own with 16 coefficients. `Orbit.Atmosphere` puts them behind one type.
     src/fetch_history.sh      # densities 2001-2026, orbits every 14 days 2022-2026, forecasts
     src/thin_density.sh       # every 10th minute of the densities, to data/density
     src/evaluate_all.sh       # predictions from all those cut-offs, to out/hs
-    docker run --rm -v $PWD:/work orbit-eval python src/summary_history.py
+    docker run --rm -v $PWD:/work satellites-orekit python src/summary_history.py
 
 | period | data | use |
 |---|---|---|

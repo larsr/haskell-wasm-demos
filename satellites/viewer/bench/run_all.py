@@ -6,7 +6,7 @@ reps = int(reps)
 root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 args = [jd0, steps, stepmin]
 dock = lambda img, cmd: ['docker', 'run', '--rm', '-v', f'{root}:/w', '-w', '/w', img] + cmd
-node = lambda wasm: dock('node:24', ['node', '--no-warnings', 'satellites/bench/wasi-run.mjs', f'/w/_dev/bench/bin/{wasm}', f'/w/{txt}'] + args)
+node = lambda wasm: dock('node:24', ['node', '--no-warnings', 'satellites/viewer/bench/wasi-run.mjs', f'/w/_dev/bench/bin/{wasm}', f'/w/{txt}'] + args)
 runs = {
   'C++ (Vallado), native g++ -O2': [f'{root}/_dev/bench/bin/cpp-native', txt] + args,
   'Rust sgp4 2.4, native': [f'{root}/_dev/bench/bin/rust-native', txt] + args,

@@ -5,7 +5,7 @@
 //
 // Usage: node elements.mjs active.json > active.txt
 import { readFileSync } from 'node:fs';
-import { ommNumbers } from '../../web/satellites-data.js';
+import { ommNumbers } from '../web/satellites-data.js';
 
 const omm = JSON.parse(readFileSync(process.argv[2], 'utf8'));
 console.log(omm.map((o) => [o.NORAD_CAT_ID, ...ommNumbers(o)].map(String).join(' ')).join('\n'));

@@ -3,7 +3,7 @@
 Measured 17 December 2026 on an AMD EPYC 9554 (4 cores of a virtual machine), on CelesTrak's
 `active` group downloaded that day: 16 963 objects, 16 178 of them in low orbit. Each run
 propagates every satellite to 100 times, one minute apart; the table gives the median of 5 runs.
-Scripts: [`satellites/bench/`](../satellites/bench/) (`build_all.sh`, `run_all.py`).
+Scripts: [`satellites/viewer/bench/`](../bench/) (`build_all.sh`, `run_all.py`).
 
 ## Results
 
