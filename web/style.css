@@ -60,3 +60,4 @@ footer { color: var(--muted); font-size: 12px; padding: 0 24px 24px; max-width: 
 .names dl { margin: 10px 0 0; max-width: 760px; }
 .names dt { font-weight: 600; margin-top: 8px; }
 .names dd { margin: 2px 0 0; }
+.tick { display: inline-flex; align-items: center; gap: 5px; font-size: 14px; cursor: pointer; }
