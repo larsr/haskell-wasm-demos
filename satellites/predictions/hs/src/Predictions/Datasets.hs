@@ -27,7 +27,11 @@ tuGraz = Source
   , citation = ""
   }
 
--- | Read by 'Predictions.Case.loadCase' (as truth.txt, made by src/export_check.py).
+-- | The files as TU Graz gives them. The programs read them through
+-- src/export_cases.py, which writes each case's truth.txt for
+-- 'Predictions.Case.loadCase' (every 5 minutes; seconds from the cut-off,
+-- position and velocity, without the accelerations), and through
+-- src/export_check.py for the checks against Orekit.
 preciseOrbits :: Dataset
 preciseOrbits = Dataset
   { name = "precise orbits"
