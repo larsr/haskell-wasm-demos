@@ -20,7 +20,7 @@ import Predictions.Weather
 
 data Input = Input
   { km :: !Double -- ^ height
-  , up, sun :: !V3 -- ^ unit vectors, Earth-fixed: to the place, to the Sun
+  , up, sun :: !(V3 Double) -- ^ unit vectors, Earth-fixed: to the place, to the Sun
   , year :: !Double -- ^ the time of year, as an angle
   , light, lightMean :: !Double -- ^ F10.7 of the day before, and over 81 days
   , storm :: !Double -- ^ ap, fading with age
@@ -28,7 +28,7 @@ data Input = Input
 
 -- | The last coefficient, how fast a storm fades (hours), is needed already
 -- here.
-input :: [Double] -> Weather -> UtcTime -> Place -> V3 -> Input
+input :: [Double] -> Weather -> UtcTime -> Place -> V3 Double -> Input
 input c w m p s = Input
   { km = height p / 1000
   , up = V3 (cos (latitude p) * cos (longitude p)) (cos (latitude p) * sin (longitude p)) (sin (latitude p))

@@ -7,11 +7,11 @@ module Numerics.Integrate (State (..), Stepper, rk4, extrapolated, propagate) wh
 import Geometry.Vector
 
 -- | Position and velocity.
-data State = State { pos, vel :: V3 }
+data State = State { pos, vel :: V3 Double }
   deriving Show
 
 -- | Advance a state by h from time t, given the acceleration.
-type Stepper = (Double -> State -> V3) -> Double -> Double -> State -> State
+type Stepper = (Double -> State -> V3 Double) -> Double -> Double -> State -> State
 
 -- | The classical fourth-order Runge-Kutta method: the error per step
 -- falls as h⁵, so halving h makes a 7-day prediction 16 times better.
@@ -57,7 +57,7 @@ extrapolated rows acc h t s0 = lastOf (foldl nextRow [] [1 .. rows])
     lastOf = foldr1 (\_ y -> y)
 
 -- | The states at 0, h, 2h, ..., without end (take what you need).
-propagate :: Stepper -> Double -> (Double -> State -> V3) -> State -> [(Double, State)]
+propagate :: Stepper -> Double -> (Double -> State -> V3 Double) -> State -> [(Double, State)]
 propagate step h acc = go 0
   where
     go :: Int -> State -> [(Double, State)]

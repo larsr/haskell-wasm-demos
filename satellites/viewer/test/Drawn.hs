@@ -12,7 +12,7 @@ import Geometry.Vector
 import Space.Sgp4
 import System.Exit (exitFailure)
 
-at :: Satrec -> Double -> Maybe (V3, V3)
+at :: Satrec -> Double -> Maybe (V3 Double, V3 Double)
 at s t = sgp4 s t (const Nothing) (\x y z vx vy vz -> Just (V3 x y z, 60 *^ V3 vx vy vz))
 
 main :: IO ()

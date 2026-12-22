@@ -66,7 +66,7 @@ densityWith activity = massDensity . composition activity
 -- from Earth-fixed positions of the Sun and the satellite. Orekit uses this.
 -- The model was fitted with mean time instead, UT hours + longitude / 15°,
 -- which differs by up to 16 minutes.
-apparentTime :: V3 -> V3 -> Double
+apparentTime :: V3 Double -> V3 Double -> Double
 apparentTime (V3 sx sy _) (V3 x y _) =
   12 * (1 + atan2 (sx * y - sy * x) (sx * x + sy * y) / pi)
 

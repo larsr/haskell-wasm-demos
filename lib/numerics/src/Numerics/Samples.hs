@@ -23,7 +23,7 @@ samples rows = Samples (arr (map fst rows)) w (listArray (0, n * w - 1) (concatM
 value :: Samples -> Int -> Int -> Double
 value s i j = values s ! (i * width s + j)
 
-v3 :: Samples -> Int -> Int -> V3
+v3 :: Samples -> Int -> Int -> V3 Double
 v3 s i j = V3 (value s i j) (value s i (j + 1)) (value s i (j + 2))
 
 -- | The last index whose time is at or before t, kept inside [lo, hi].
@@ -52,7 +52,7 @@ linear s j t
 
 -- | Cubic (Lagrange) interpolation of a vector in columns j, j+1, j+2,
 -- through the two samples on each side.
-cubicV3 :: Samples -> Int -> Double -> V3
+cubicV3 :: Samples -> Int -> Double -> V3 Double
 cubicV3 s j t = vsum [ basis k *^ v3 s (i0 + k) j | k <- [0 .. 3] ]
   where
     i0 = before s 0 (size s - 4) (t - (times s ! 1 - times s ! 0))
@@ -61,7 +61,7 @@ cubicV3 s j t = vsum [ basis k *^ v3 s (i0 + k) j | k <- [0 .. 3] ]
 
 -- | A rotation stored as a 3x3 matrix, row by row, in columns j to j+8,
 -- turning at a constant rate between samples.
-turning :: Samples -> Int -> Double -> Rot
+turning :: Samples -> Int -> Double -> Rot Double
 turning s j t = slerp (at i) (at (i + 1)) ((t - times s ! i) / (times s ! (i + 1) - times s ! i))
   where
     i = before s 0 (size s - 2) t

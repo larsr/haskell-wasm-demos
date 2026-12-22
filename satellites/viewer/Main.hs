@@ -352,7 +352,7 @@ steer view size Input {..} c = case view of
 -- | For the globe: where the eye is (km, Earth-fixed) and the matrix from
 -- Earth-fixed coordinates to the screen. For the map: the matrix from
 -- longitude and latitude to the screen.
-globeMatrix :: Camera -> (Double, Double) -> (V3, M4)
+globeMatrix :: Camera -> (Double, Double) -> (V3 Double, M4)
 globeMatrix (Camera yw pt dist _ _ _) (w, h) = (eye, perspective fovy aspect (dist * 0.05) (dist + 60000) `mul` lookAt eye (V3 0 0 0) (V3 0 0 1))
   where
     eye = V3 (dist * cos pt * cos yw) (dist * cos pt * sin yw) (dist * sin pt)
@@ -388,7 +388,7 @@ pick cat buffer errors colours onScreen tNow (w, h) (cx, cy) = go (satellites ca
 
 -- | Behind the Earth, seen from the eye: the line from the eye to the point
 -- passes through it.
-hiddenFrom :: V3 -> In EarthFixed -> Bool
+hiddenFrom :: V3 Double -> In EarthFixed -> Bool
 hiddenFrom eye (In p) = disc > 0 && t0 > 0 && t0 < len
   where
     d = p ^-^ eye
@@ -728,7 +728,7 @@ frame Scene {..} frameMs = do
 -- | The ground track on the map, as pieces of line between neighbouring
 -- points (two points each), leaving out the pieces that would cross the
 -- whole map where the track goes over longitude 180°.
-mapPieces :: [(Double, Double)] -> [V3]
+mapPieces :: [(Double, Double)] -> [V3 Double]
 mapPieces ps = concat (zipWith piece ps (drop 1 ps))
   where
     at lon lat = V3 lon lat (-0.4)
@@ -745,7 +745,7 @@ mapPieces ps = concat (zipWith piece ps (drop 1 ps))
       | abs (c - a) > pi / 2 = []
       | otherwise = [at a b, at c d]
 
-writeV3s :: Ptr Float -> [V3] -> IO Int
+writeV3s :: Ptr Float -> [V3 Double] -> IO Int
 writeV3s ptr vs = do
   forM_ (zip [0 ..] vs) \(k, V3 x y z) -> do
     pokeElemOff ptr (3 * k) (double2Float x)

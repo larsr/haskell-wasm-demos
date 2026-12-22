@@ -20,7 +20,7 @@ import Space.Frame (EarthFixed, Gcrf)
 
 -- A satellite's 'State' is its position (m) and velocity (m/s) in GCRF.
 
-type Force = Env -> State -> V3
+type Force = Env -> State -> V3 Double
 
 total :: [Force] -> Force
 total fs env st = vsum [ f env st | f <- fs ]
@@ -50,7 +50,7 @@ data Ball = Ball { area, mass, coefficient :: Double }
 -- | Sunlight pushes away from the Sun: a = P (d0/d)² Cr A/m, reduced by the
 -- part of the Sun's disc the Earth hides.
 -- Arguments: pressure P (N/m²) at distance d0 (m), and the 'lighting'.
-sunlight :: Double -> Double -> (Env -> V3 -> Double) -> Ball -> Force
+sunlight :: Double -> Double -> (Env -> V3 Double -> Double) -> Ball -> Force
 sunlight p d0 lit ball env (State r _) =
   (lit env r * p * (d0 / norm d) ^ (2 :: Int) * coefficient ball * area ball / mass ball / norm d) *^ d
   where d = r ^-^ coordinates (sun env)
@@ -59,7 +59,7 @@ sunlight p d0 lit ball env (State r _) =
 -- The Earth is an ellipsoid (equatorial radius a, flattening f); the Sun
 -- is a disc. In the penumbra, the hidden part is where two discs overlap.
 -- Arguments: Earth's a and f, the Sun's radius.
-lighting :: Double -> Double -> Double -> Env -> V3 -> Double
+lighting :: Double -> Double -> Double -> Env -> V3 Double -> Double
 lighting a f rSun env r
   | apart - earth + disc <= 1e-10 = 0
   | apart - earth - disc >= -1e-10 = 1

@@ -17,7 +17,7 @@ identity :: M4
 identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 
 -- | A camera at eye, looking at centre, with up pointing upwards.
-lookAt :: V3 -> V3 -> V3 -> M4
+lookAt :: V3 Double -> V3 Double -> V3 Double -> M4
 lookAt eye centre up =
   [sx, ux, -fx, 0, sy, uy, -fy, 0, sz, uz, -fz, 0, -dot s eye, -dot u eye, dot f eye, 1]
   where
@@ -42,7 +42,7 @@ orthographic left right bottom top =
 
 -- | Where a point ends up on the screen: x and y from -1 to 1, and w (the
 -- point is behind the camera when it is not positive).
-project :: M4 -> V3 -> (Double, Double, Double)
+project :: M4 -> V3 Double -> (Double, Double, Double)
 project m (V3 x y z) = (cx / w, cy / w, w)
   where
     row r = m !! r * x + m !! (4 + r) * y + m !! (8 + r) * z + m !! (12 + r)

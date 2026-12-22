@@ -49,7 +49,7 @@ input w m p h = Input
 -- | Local solar time in hours: the angle around the Earth's axis from the
 -- Sun to the place, where 15° is an hour. From the position of the Sun and
 -- of the place, both Earth-fixed.
-localTime :: V3 -> V3 -> Double
+localTime :: V3 Double -> V3 Double -> Double
 localTime (V3 sx sy _) (V3 x y _) = 12 + 12 / pi * atan2 (sx * y - sy * x) (sx * x + sy * y)
 
 -- | Air density in kg/m³. Not meant for heights below 120 km.

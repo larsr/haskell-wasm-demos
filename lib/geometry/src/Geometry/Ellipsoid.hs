@@ -15,7 +15,7 @@ data Place = Place { latitude, longitude, height :: !Double }
 -- position in the ellipsoid's own frame (centre at the origin, axis along
 -- z). Repeats Bowring's formula, which settles to about 1e-10 of the radius
 -- within a few rounds.
-geodetic :: Double -> Double -> V3 -> Place
+geodetic :: Double -> Double -> V3 Double -> Place
 geodetic a f (V3 x y z) = Place lat (atan2 y x) h
   where
     b = a * (1 - f)

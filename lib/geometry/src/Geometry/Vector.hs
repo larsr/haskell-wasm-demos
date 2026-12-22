@@ -1,56 +1,71 @@
 {-# LANGUAGE Strict #-}
 
--- | Vectors in space, and rotations between frames.
+-- | Vectors in space, and rotations between frames, for any kind of number
+-- (Double, Float, exact or more precise numbers, numbers that carry their
+-- derivatives). Every function is INLINABLE, so that GHC makes a copy for
+-- the type it is used with, and the class costs nothing at run time.
 module Geometry.Vector
   ( V3 (..), zero, (^+^), (^-^), (*^), neg, dot, cross, norm, unit, angle
   , vsum
   , Rot (..), fromRows, rotate, inverse, slerp
   ) where
 
-data V3 = V3 Double Double Double
+data V3 a = V3 a a a
   deriving (Eq, Show)
 
 infixl 6 ^+^, ^-^
 infixr 7 *^
 
-zero :: V3
+{-# INLINABLE zero #-}
+zero :: Num a => V3 a
 zero = V3 0 0 0
 
-(^+^), (^-^) :: V3 -> V3 -> V3
+{-# INLINABLE (^+^) #-}
+{-# INLINABLE (^-^) #-}
+(^+^), (^-^) :: Num a => V3 a -> V3 a -> V3 a
 V3 a b c ^+^ V3 x y z = V3 (a + x) (b + y) (c + z)
 V3 a b c ^-^ V3 x y z = V3 (a - x) (b - y) (c - z)
 
-(*^) :: Double -> V3 -> V3
+{-# INLINABLE (*^) #-}
+(*^) :: Num a => a -> V3 a -> V3 a
 k *^ V3 x y z = V3 (k * x) (k * y) (k * z)
 
-neg :: V3 -> V3
+{-# INLINABLE neg #-}
+neg :: Num a => V3 a -> V3 a
 neg = ((-1) *^)
 
-dot :: V3 -> V3 -> Double
+{-# INLINABLE dot #-}
+dot :: Num a => V3 a -> V3 a -> a
 dot (V3 a b c) (V3 x y z) = a * x + b * y + c * z
 
-cross :: V3 -> V3 -> V3
+{-# INLINABLE cross #-}
+cross :: Num a => V3 a -> V3 a -> V3 a
 cross (V3 a b c) (V3 x y z) = V3 (b * z - c * y) (c * x - a * z) (a * y - b * x)
 
-norm :: V3 -> Double
+{-# INLINABLE norm #-}
+norm :: Floating a => V3 a -> a
 norm v = sqrt (dot v v)
 
-unit :: V3 -> V3
+{-# INLINABLE unit #-}
+unit :: Floating a => V3 a -> V3 a
 unit v = (1 / norm v) *^ v
 
 -- | Angle between two vectors; accurate also when they are nearly parallel.
-angle :: V3 -> V3 -> Double
+{-# INLINABLE angle #-}
+angle :: RealFloat a => V3 a -> V3 a -> a
 angle a b = atan2 (norm (cross a b)) (dot a b)
 
-vsum :: [V3] -> V3
+{-# INLINABLE vsum #-}
+vsum :: Num a => [V3 a] -> V3 a
 vsum = foldr (^+^) zero
 
 -- | A rotation, as a unit quaternion: a scalar and a vector part.
-data Rot = Rot Double V3
+data Rot a = Rot a (V3 a)
 
 -- | From a rotation matrix given by its rows, so that
 -- @rotate (fromRows a b c) v == V3 (dot a v) (dot b v) (dot c v)@.
-fromRows :: V3 -> V3 -> V3 -> Rot
+{-# INLINABLE fromRows #-}
+fromRows :: (Ord a, Floating a) => V3 a -> V3 a -> V3 a -> Rot a
 fromRows (V3 m00 m01 m02) (V3 m10 m11 m12) (V3 m20 m21 m22)
   -- Shepperd's method: divide by the largest component.
   | t >= m00 && t >= m11 && t >= m22 = let w = sqrt (1 + t) / 2; k = 1 / (4 * w)
@@ -63,15 +78,18 @@ fromRows (V3 m00 m01 m02) (V3 m10 m11 m12) (V3 m20 m21 m22)
       in Rot (k * (m10 - m01)) (V3 (k * (m02 + m20)) (k * (m12 + m21)) z)
   where t = m00 + m11 + m22
 
-rotate :: Rot -> V3 -> V3
+{-# INLINABLE rotate #-}
+rotate :: Num a => Rot a -> V3 a -> V3 a
 rotate (Rot w u) v = v ^+^ 2 *^ cross u (cross u v ^+^ w *^ v)
 
-inverse :: Rot -> Rot
+{-# INLINABLE inverse #-}
+inverse :: Num a => Rot a -> Rot a
 inverse (Rot w u) = Rot w (neg u)
 
 -- | Turn from one rotation to another at a constant rate; s from 0 to 1.
 -- Exact for a frame that turns steadily.
-slerp :: Rot -> Rot -> Double -> Rot
+{-# INLINABLE slerp #-}
+slerp :: RealFloat a => Rot a -> Rot a -> a -> Rot a
 slerp (Rot w0 u0) (Rot w1 u1) s
   | theta < 1e-9 = blend (1 - s) (sign * s)
   | otherwise = blend (sin ((1 - s) * theta) / sin theta) (sign * sin (s * theta) / sin theta)

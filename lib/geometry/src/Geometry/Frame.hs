@@ -12,17 +12,17 @@ import Geometry.Matrix (M4)
 import Geometry.Vector
 
 -- | A vector given in frame f.
-newtype In f = In { coordinates :: V3 }
+newtype In f = In { coordinates :: V3 Double }
 
 -- | How the axes of frame b lie in frame a: a rotation that takes the
 -- coordinates of a vector in a to its coordinates in b.
-newtype Turn a b = Turn Rot
+newtype Turn a b = Turn (Rot Double)
 
 -- | The turn that the rotation does to coordinates.
-fromRotation :: Rot -> Turn a b
+fromRotation :: Rot Double -> Turn a b
 fromRotation = Turn
 
-rotationOf :: Turn a b -> Rot
+rotationOf :: Turn a b -> Rot Double
 rotationOf (Turn r) = r
 
 turn :: Turn a b -> In a -> In b

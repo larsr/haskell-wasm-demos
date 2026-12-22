@@ -11,7 +11,7 @@ import Time (Day, UtcTime (..), fromModifiedJulianDay, modifiedJulianDay)
 data Point = Point
   { when' :: !UtcTime
   , place :: !Place
-  , sunThere :: !V3 -- ^ unit vector, Earth-fixed
+  , sunThere :: !(V3 Double) -- ^ unit vector, Earth-fixed
   , rho :: !Double -- ^ kg/m³
   }
 

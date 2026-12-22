@@ -89,8 +89,8 @@ turn r a = r * a * rev r
 turning :: Double -> MV -> MV
 turning angle b = scalar (cos (angle / 2)) - scalar (sin (angle / 2)) * b / abs b
 
-fromV3 :: V3 -> MV
+fromV3 :: V3 Double -> MV
 fromV3 (V3 x y z) = vector x y z
 
-toV3 :: MV -> V3
+toV3 :: MV -> V3 Double
 toV3 (MV _ (x :+ _) (y :+ _) (z :+ _)) = V3 x y z

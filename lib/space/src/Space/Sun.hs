@@ -11,7 +11,7 @@ import Geometry.Vector
 
 -- | Unit vector towards the Sun in the Earth-fixed frame. From the low
 -- precision formulas in the Astronomical Almanac.
-sunOverEarth :: UtcTime -> V3
+sunOverEarth :: UtcTime -> V3 Double
 sunOverEarth (UtcTime (modifiedJulianDay -> day) sec) = V3 (cos ra * cos dec) (sin ra * cos dec) (sin dec)
   where
     d = fromIntegral (day - 51544) - 0.5 + sec / 86400 -- days since J2000

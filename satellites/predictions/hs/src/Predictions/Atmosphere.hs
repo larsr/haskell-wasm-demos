@@ -21,7 +21,7 @@ import Time
 data Here = Here
   { when :: !UtcTime
   , at :: !Place
-  , position, sunAt :: !V3 -- ^ Earth-fixed. Only the direction matters for the Sun
+  , position, sunAt :: !(V3 Double) -- ^ Earth-fixed. Only the direction matters for the Sun
   }
 
 here :: Double -> Double -> UtcTime -> In EarthFixed -> In EarthFixed -> Here

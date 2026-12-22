@@ -58,7 +58,7 @@ main = do
 
 -- | For each method: its name, drag coefficient, how well it fitted (m), and
 -- the errors as (seconds after the cut-off, (radial, along, cross)).
-evaluate :: (String -> Bool) -> Case -> [(String, Model)] -> [(String, Model)] -> [(String, Double, Double, [(Double, V3)])]
+evaluate :: (String -> Bool) -> Case -> [(String, Model)] -> [(String, Model)] -> [(String, Double, Double, [(Double, V3 Double)])]
 evaluate chosen c actual forecast =
   [ (name, cd, rms, errors) | (name, air') <- methods, chosen name, let (cd, rms, errors) = run air' ]
   where

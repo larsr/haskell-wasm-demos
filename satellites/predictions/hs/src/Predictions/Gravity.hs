@@ -133,7 +133,7 @@ byOrder (Coeffs deg mu r0 c s) = (mu, r0,
 -- V_nm and W_nm are (R/r)^(n+1) P_nm(sin lat) times cos and sin of m lon.
 -- Each one follows from the two before it, and the acceleration is a sum
 -- of their products with the coefficients, with no singularity at the poles.
-harmonics :: Coeffs -> V3 -> V3
+harmonics :: Coeffs -> V3 Double -> V3 Double
 harmonics (Coeffs deg mu r0 c s) (V3 x y z) = (mu / (r0 * r0)) *^ sumUp 1 0 zero
   where
     r2 = x * x + y * y + z * z

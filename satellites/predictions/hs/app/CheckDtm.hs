@@ -20,7 +20,7 @@ import Text.Printf (printf)
 -- | One line of the reference: where and when, and Orekit's answers.
 data Point = Point
   { moment :: UtcTime
-  , position, sunAt :: V3
+  , position, sunAt :: V3 Double
   , at :: Place
   , rho :: Double
   , weather :: [Double] -- ^ in the order of 'ours'

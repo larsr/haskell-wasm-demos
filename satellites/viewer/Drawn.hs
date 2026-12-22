@@ -20,7 +20,7 @@ mu = 398600.8 * 3600
 -- line instead is 16 km off after a minute and 400 km after 5. Correcting
 -- for the average rate at which SGP4 turns the orbit only helps after an
 -- orbit or more, and makes the first minutes worse.
-movedOn :: V3 -> V3 -> Double -> V3
+movedOn :: V3 Double -> V3 Double -> Double -> V3 Double
 movedOn p v dt
   | r < 1 || a <= 0 = p ^+^ dt *^ v
   | otherwise = (1 - a / r * 2 * h * h) *^ p ^+^ (dt - eMinusSin / n) *^ v
