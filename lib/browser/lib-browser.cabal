@@ -1,0 +1,15 @@
+cabal-version:      3.0
+name:               lib-browser
+version:            0.1.0.0
+synopsis:           Programs in a web page: WebGL2, the clock, frames
+description:        Builds only with GHC's WebAssembly backend (wasm32-wasi-ghc),
+                    so it is not in the top cabal.project; the Dockerfile
+                    compiles it with the programs that use it.
+build-type:         Simple
+
+library
+    default-language: GHC2021
+    ghc-options:      -O2 -Wall
+    hs-source-dirs:   src
+    exposed-modules:  Browser.Page, Browser.WebGL
+    build-depends:    base, ghc-experimental

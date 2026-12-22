@@ -1,4 +1,4 @@
--- | Checks Sgp4.hs against Vallado's published test cases: the two-line
+-- | Checks Space.Sgp4 (lib/space) against Vallado's published test cases: the two-line
 -- elements in SGP4-VER.TLE and the expected positions and velocities in
 -- tcppver.out (both as distributed with python-sgp4, MIT licence).
 --
@@ -7,7 +7,7 @@ module Main (main) where
 
 import Data.Char (isSpace)
 import qualified Data.Map.Strict as Map
-import Sgp4
+import Space.Sgp4
 import System.Environment (getArgs)
 import Text.Printf (printf)
 

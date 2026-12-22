@@ -24,15 +24,18 @@ RUN . /root/.ghc-wasm/env \
 WORKDIR /src
 COPY demos/square/Main.hs square/Main.hs
 COPY demos/invaders/Main.hs invaders/Main.hs
-COPY satellites/viewer/Main.hs satellites/viewer/Sgp4.hs satellites/
+COPY satellites/viewer/*.hs satellites/
+COPY lib lib
 
 # For each program:
-# 1. Compile to a library (no main of its own) that exports "main".
+# 1. Compile to a library (no main of its own) that exports "main", with the
+#    sources of the libraries in lib/ (cabal is not used here: they need only
+#    base, which comes with the compiler).
 # 2. Collect the JavaScript pieces from Main.hs in NAME.js.
 RUN . /root/.ghc-wasm/env \
  && mkdir -p /out \
  && for p in square invaders satellites; do \
-      wasm32-wasi-ghc -O2 -Wall -i$p -outputdir /tmp/$p $p/Main.hs -o /out/$p.wasm \
+      wasm32-wasi-ghc -O2 -Wall -i$p $(for l in lib/*/src; do printf -- "-i%s " $l; done) -outputdir /tmp/$p $p/Main.hs -o /out/$p.wasm \
         -no-hs-main -optl-mexec-model=reactor -optl-Wl,--export=main \
       && "$(wasm32-wasi-ghc --print-libdir)/post-link.mjs" -i /out/$p.wasm -o /out/$p.js \
       || exit 1; \
@@ -59,7 +62,7 @@ RUN mkdir -p /site/square /site/satellites/js/lib /site/orbits \
  && cp /out/invaders.wasm /out/invaders.js /site/ \
  && cp /out/square.wasm /out/square.js /site/square/ \
  && cp /out/satellites.wasm /out/satellites.js /web/satellites/satellites-data.js /site/satellites/ \
- && cp -r /satellite-data /site/satellites/data && rm /site/satellites/data/README.md /site/satellites/data/fetch.sh \
+ && cp -r /satellite-data /site/satellites/data && rm /site/satellites/data/README.md /site/satellites/data/fetch.sh /site/satellites/data/fetch_catalogue.py \
  && cp /js/node_modules/globe.gl/dist/globe.gl.min.js /site/satellites/js/lib/ \
  && cp -r /js/node_modules/satellite.js/dist /site/satellites/js/lib/satellite.js \
  && find /site/satellites/js/lib -name '*.d.ts' -delete \

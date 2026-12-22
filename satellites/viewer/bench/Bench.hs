@@ -14,7 +14,7 @@ module Main (main) where
 import Control.Exception (evaluate)
 import Data.List (foldl')
 import GHC.Clock (getMonotonicTime)
-import Sgp4
+import Space.Sgp4
 import System.Environment (getArgs, lookupEnv)
 import Text.Printf (printf)
 

@@ -5,9 +5,12 @@
 The main project: where are the satellites, and how well can we predict where
 they will be?
 
-- [`satellites/viewer/`](satellites/viewer/): **the satellites on a 3D globe**.
-  Orbital elements from [CelesTrak](https://celestrak.org/), positions from
-  SGP4 written in Haskell ([`Sgp4.hs`](satellites/viewer/Sgp4.hs), checked
+- [`satellites/viewer/`](satellites/viewer/): **the satellites on a 3D globe
+  or a flat map**: the whole public catalogue (about 35,700 objects, from
+  [Space-Track](https://www.space-track.org/), data from USSPACECOM) or groups
+  from [CelesTrak](https://celestrak.org/), coloured by orbit, type of object
+  or age of the elements, and shown or hidden by type and age. Positions from
+  SGP4 written in Haskell ([`Space.Sgp4`](lib/space/src/Space/Sgp4.hs), checked
   against Vallado's test cases), drawn with WebGL2 called from Haskell
   ([`Main.hs`](satellites/viewer/Main.hs)). Drag to turn, wheel to zoom, click
   a satellite for its orbit and ground track. A JavaScript version built on
@@ -21,6 +24,25 @@ they will be?
   The physics is a Haskell library, [`hs/`](satellites/predictions/hs/),
   checked against Orekit. Its downloads and results (12 GB) are not in git;
   the scripts in [`src/`](satellites/predictions/src/) fetch and make them.
+
+## Libraries
+
+The programs above are built on libraries in [`lib/`](lib/), each generic
+(nothing in them knows about satellites, except in `lib/space`) and using only
+the packages that come with GHC:
+
+| library | what it gives |
+|---|---|
+| [`lib/time`](lib/time/src/Time.hs) | instants and durations (different types), the calendar, UTC with leap seconds, TT, GPS, Julian dates |
+| [`lib/geometry`](lib/geometry/src/Geometry/) | vectors and rotations, vectors tagged with their frame of reference, 4×4 matrices for drawing, places over an ellipsoid |
+| [`lib/numerics`](lib/numerics/src/Numerics/) | interpolation, least squares, integrating a motion (Runge-Kutta, extrapolation) |
+| [`lib/table`](lib/table/src/Table/) | reading tables of numbers from text |
+| [`lib/space`](lib/space/src/Space/) | SGP4, two-line elements, the frames near the Earth, the Sun's direction |
+| [`lib/browser`](lib/browser/src/Browser/) | WebGL2 and the page's clock, for GHC's WebAssembly backend |
+
+`cabal build all` at the top builds the libraries and the programs of the
+predictions with an ordinary GHC (see `satellites/predictions/hs/build.sh`);
+the `Dockerfile` compiles the browser programs with the libraries' sources.
 
 ## Demos
 

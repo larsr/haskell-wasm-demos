@@ -7,10 +7,16 @@
 <style>
   html, body { height: 100%; margin: 0; background: #000; overflow: hidden; }
   canvas { display: block; width: 100%; height: 100%; touch-action: none; }
-  #panel { position: fixed; left: .6em; top: .4em; font: 13px monospace; color: #ccc; }
+  #panel { position: fixed; left: .4em; top: .3em; font: 13px monospace; color: #ccc; background: rgba(0, 0, 0, .55); padding: .2em .3em; border-radius: 4px; }
   #panel select, #panel button { font: inherit; background: #222; color: #ddd; border: 1px solid #555; border-radius: 3px; }
   #panel button.on { background: #456; }
   #info { white-space: pre; pointer-events: none; margin-top: .4em; }
+  #key { margin-top: .3em; }
+  #key div { white-space: nowrap; }
+  #key label { cursor: pointer; }
+  #key .swatch { display: inline-block; width: .8em; height: .8em; margin-right: .4em; border-radius: 50%; vertical-align: -1px; }
+  #key .n { color: #999; }
+  #key .head { color: #999; margin-top: .3em; }
   #error { color: #f88; white-space: pre-wrap; }
   #about { position: fixed; right: .6em; bottom: .4em; z-index: 1; font: 12px monospace; color: #777; }
   #about a { color: inherit; }
@@ -20,13 +26,15 @@
 <div id="panel">
   <div><select id="group"></select> <button id="live" title="Download current data from CelesTrak (at most once per 2 hours)">live data</button></div>
   <div>time: <button data-speed="1" class="on">1×</button><button data-speed="60">60×</button><button data-speed="600">600×</button><button data-speed="0">pause</button><button id="now">now</button></div>
-  <div><button id="night" class="on" title="Shade the side of the Earth where it is night">night side</button></div>
+  <div><button id="globe" class="on">globe</button><button id="map">flat map</button> <button id="night" class="on" title="Shade the side of the Earth where it is night">night side</button></div>
+  <div>colour by <select id="colour"><option value="0">orbit</option><option value="1">type of object</option><option value="2">age of elements</option></select></div>
+  <details id="keybox" open><summary>key and filters</summary><div id="key"></div></details>
   <div id="error"></div>
   <div id="info">loading…</div>
 </div>
 <!-- The Dockerfile fills in @SOURCE@ and @VERSION@. -->
 <div id="about">
-  elements: <a href="https://celestrak.org/">CelesTrak</a> · Earth: NASA ·
+  elements: <a href="https://celestrak.org/">CelesTrak</a>, data from USSPACECOM, <a href="https://www.space-track.org/">www.space-track.org</a> · Earth: NASA ·
   <a href="js/">JavaScript version</a> ·
   <a href="@SOURCE@/satellites/viewer/Main.hs">source @VERSION@</a> ·
   <a href="../">lambda invaders</a> ·
@@ -37,10 +45,10 @@
 // Main.hs): data, names, and the mouse and buttons. Everything else, from
 // SGP4 to drawing, is Haskell.
 import { run } from "../load.js";
-import { groups, snapshot, live, age, ommNumbers, ommFields } from "./satellites-data.js";
+import { groups, snapshot, live, age, ommNumbers, ommFields, kindCode } from "./satellites-data.js";
 
 const params = new URLSearchParams(location.search);
-const group = groups[params.get('group')] ? params.get('group') : 'active';
+const group = groups[params.get('group')] ? params.get('group') : 'catalogue';
 const $ = (id) => document.getElementById(id);
 
 for (const [g, label] of Object.entries(groups)) $('group').add(new Option(label, g));
@@ -49,9 +57,36 @@ const reload = (extra) => { location.search = new URLSearchParams({ ...Object.fr
 $('group').onchange = () => { params.delete('live'); reload({}); };
 $('live').onclick = () => reload({ live: '1' });
 if (params.get('live')) $('live').classList.add('on');
+$('live').disabled = group === 'catalogue'; // Space-Track needs an account
 
-const input = { dx: 0, dy: 0, wheel: 0, clickX: -1, clickY: -1, speed: 1, now: 0, down: null, night: 1 };
+// mask: one bit per kind of object (0 to 4), then one per age of the
+// elements (5 to 7), set when shown; see filterFromMask in Catalogue.hs
+const input = { dx: 0, dy: 0, wheel: 0, clickX: -1, clickY: -1, speed: 1, now: 0, down: null, night: 1, map: 0, colour: 0, mask: 255 };
 $('night').onclick = () => { input.night = 1 - input.night; $('night').classList.toggle('on', input.night === 1); };
+const setView = (map) => { input.map = map; $('globe').classList.toggle('on', !map); $('map').classList.toggle('on', !!map); };
+$('globe').onclick = () => setView(0);
+$('map').onclick = () => setView(1);
+$('colour').onchange = () => { input.colour = Number($('colour').value); };
+if (params.get('view') === 'map') setView(1);
+if (innerWidth < 700) $('keybox').open = false; // leave room for the Earth on a phone
+// The key to the colours, with how many of the shown satellites have each,
+// and tick boxes for which kinds and ages are shown, with how many there
+// are of each (from the Haskell program, see keyJson in Main.hs).
+const kindNames = ['payload', 'rocket body', 'debris', 'unknown', 'type not given'];
+const ageNames = ['elements < 3 days old', '3 to 30 days old', 'older: not tracked'];
+const number = (n) => n.toLocaleString('en-US');
+function key(k) {
+  const rows = k.key.filter(([, , n]) => n > 0)
+    .map(([name, colour, n]) => `<div><span class="swatch" style="background:${colour}"></span>${name} <span class="n">${number(n)}</span></div>`);
+  const box = (bit, name, n) => n === 0 ? '' :
+    `<div><label><input type="checkbox" data-bit="${bit}"${input.mask & (1 << bit) ? ' checked' : ''}> ${name} <span class="n">${number(n)}</span></label></div>`;
+  const kinds = k.kinds.map((n, i) => box(i, kindNames[i], n)).join('');
+  const ages = k.ages.map((n, i) => box(5 + i, ageNames[i], n)).join('');
+  $('key').innerHTML = `${rows.join('')}<div class="head">show (${number(k.shown)} shown):</div>${k.kinds[4] === k.kinds.reduce((a, b) => a + b, 0) ? '' : kinds}${ages}`;
+  for (const c of $('key').querySelectorAll('input')) {
+    c.onchange = () => { input.mask ^= 1 << Number(c.dataset.bit); };
+  }
+}
 for (const b of document.querySelectorAll('[data-speed]')) {
   b.onclick = () => {
     input.speed = Number(b.dataset.speed);
@@ -80,6 +115,10 @@ window.satellitePage = {
   fill(numbers) {
     records.forEach((o, i) => numbers.set(ommNumbers(o), i * ommFields));
   },
+  kinds(codes) {
+    records.forEach((o, i) => { codes[i] = kindCode(o); });
+  },
+  key,
   name: (i) => `${records[i].OBJECT_NAME} (${records[i].NORAD_CAT_ID})`,
   source: () => dataInfo,
   poll(a) {
@@ -87,6 +126,7 @@ window.satellitePage = {
     a[0] = input.dx; a[1] = input.dy; a[2] = input.wheel; a[3] = input.clickX; a[4] = input.clickY;
     a[5] = c ? c.clientWidth : 1; a[6] = c ? c.clientHeight : 1;
     a[7] = input.speed; a[8] = input.now; a[9] = budget; a[10] = Date.now(); a[11] = devicePixelRatio; a[12] = input.night;
+    a[13] = input.map; a[14] = input.colour; a[15] = input.mask;
     input.dx = input.dy = input.wheel = input.now = 0; input.clickX = input.clickY = -1;
   },
 };

@@ -2,13 +2,15 @@
 // version (globe.gl + satellite.js) and the Haskell version.
 //
 // Each group comes from the snapshot served next to the pages
-// (data/GROUP.json, downloaded from CelesTrak on the date in data/info.json),
-// or, when asked for, live from CelesTrak. CelesTrak updates its data every
+// (data/GROUP.json, downloaded from CelesTrak on the date in data/info.json;
+// the whole catalogue, data/catalogue.json, from Space-Track), or, when asked
+// for, live from CelesTrak. CelesTrak updates its data every
 // two hours and blocks addresses that download the same thing more often, or
 // that cause many errors, so a live download is kept in the browser's Cache
 // Storage and reused for two hours, and a failed download is not retried.
 
 export const groups = {
+  catalogue: 'Whole catalogue (Space-Track)',
   stations: 'Space stations',
   visual: 'Brightest',
   gnss: 'Navigation (GPS, Galileo, ...)',
@@ -22,15 +24,34 @@ const liveUrl = (group) => `https://celestrak.org/NORAD/elements/gp.php?GROUP=${
 // The snapshot of a group: { records, source, time } where time is when it
 // was downloaded.
 export async function snapshot(dataUrl, group) {
+  if (group === 'catalogue') return catalogue(dataUrl);
   const info = await (await fetch(new URL('info.json', dataUrl))).json();
   const response = await fetch(new URL(`${group}.json`, dataUrl));
   if (!response.ok) throw new Error(`snapshot ${group}: HTTP ${response.status}`);
   return { records: await response.json(), source: 'snapshot from CelesTrak', time: new Date(info.downloaded) };
 }
 
+// The whole catalogue from Space-Track: every object in orbit that has
+// elements, however old. The file is a table ("fields" and "rows", see
+// data/fetch_catalogue.py); each row becomes an OMM record again.
+async function catalogue(dataUrl) {
+  const response = await fetch(new URL('catalogue.json', dataUrl));
+  if (!response.ok) throw new Error(`snapshot catalogue: HTTP ${response.status}`);
+  const table = await response.json();
+  const records = table.rows.map((row) => Object.fromEntries(table.fields.map((f, i) => [f, row[i]])));
+  return { records, source: 'snapshot from Space-Track', time: new Date(table.downloaded) };
+}
+
+// What sort of object: 0 payload, 1 rocket body, 2 debris, 3 unknown (or
+// not yet decided), 4 not given (CelesTrak's records do not say).
+export function kindCode(o) {
+  return { PAYLOAD: 0, 'ROCKET BODY': 1, DEBRIS: 2, UNKNOWN: 3, TBA: 3 }[o.OBJECT_TYPE] ?? 4;
+}
+
 // A live copy of a group: from the cache if it is less than two hours old,
 // otherwise downloaded once from CelesTrak.
 export async function live(group) {
+  if (group === 'catalogue') throw new Error('no live data for the whole catalogue: Space-Track needs an account');
   const url = liveUrl(group);
   const cache = await caches.open(cacheName);
   const cached = await cache.match(url);
