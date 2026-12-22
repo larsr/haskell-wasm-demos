@@ -36,7 +36,7 @@
 <div id="about">
   elements: <a href="https://celestrak.org/">CelesTrak</a>, data from USSPACECOM, <a href="https://www.space-track.org/">www.space-track.org</a> · Earth: NASA ·
   <a href="js/">JavaScript version</a> ·
-  <a href="@SOURCE@/satellites/viewer/Main.hs">source @VERSION@</a> ·
+  <a id="source" href="@SOURCE@/satellites/viewer/Main.hs">source @VERSION@</a> ·
   <a href="../">lambda invaders</a> ·
   <a href="predictions/">orbit predictions</a>
 </div>
@@ -44,8 +44,8 @@
 // The page's side of the Haskell program (see the foreign imports in
 // Main.hs): data, names, and the mouse and buttons. Everything else, from
 // SGP4 to drawing, is Haskell.
-import { run } from "../load.js";
-import { groups, snapshot, live, age, ommNumbers, ommFields, kindCode } from "./satellites-data.js";
+import { run } from "../load.js?v=@VERSION@";
+import { groups, snapshot, live, age, ommNumbers, ommFields, kindCode } from "./satellites-data.js?v=@VERSION@";
 
 const params = new URLSearchParams(location.search);
 const group = groups[params.get('group')] ? params.get('group') : 'catalogue';
@@ -168,10 +168,19 @@ const release = (e) => {
 };
 addEventListener('pointerup', release);
 addEventListener('pointercancel', release);
-addEventListener('wheel', (e) => { input.wheel += e.deltaY; e.preventDefault(); }, { passive: false });
+// The wheel, in the same units as above. A pinch on a trackpad arrives as
+// wheel events with ctrlKey set, whose deltaY browsers make about 100 times
+// the logarithm of the change of scale: times 10 it zooms as much as the
+// fingers moved, as two fingers on a touch screen do. Firefox can count a
+// mouse wheel in lines (deltaMode 1), about 33 pixels each.
+addEventListener('wheel', (e) => {
+  const pixels = e.deltaMode === 1 ? 33 * e.deltaY : e.deltaY;
+  input.wheel += e.ctrlKey ? 10 * pixels : pixels;
+  e.preventDefault();
+}, { passive: false });
 
 try {
-  await run("satellites");
+  await run("satellites", "@VERSION@");
 } catch (e) {
   $('error').textContent = String(e.message || e);
 }

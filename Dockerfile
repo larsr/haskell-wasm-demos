@@ -45,7 +45,7 @@ RUN . /root/.ghc-wasm/env \
 # in satellites/ with its JavaScript version in satellites/js/, and the study
 # of satellite predictions (finished pages and data, nothing to compile) in
 # satellites/predictions/. The old address orbits/ forwards there.
-COPY web/load.js /web/load.js
+COPY web/load.js web/stamp-revision.mjs /web/
 COPY demos/invaders/index.html /web/invaders.html
 COPY demos/square/index.html /web/square.html
 COPY satellites/viewer/web /web/satellites
@@ -68,6 +68,10 @@ RUN mkdir -p /site/square /site/satellites/js/lib /site/orbits \
  && find /site/satellites/js/lib -name '*.d.ts' -delete \
  && cp -r /predictions /site/satellites/predictions \
  && cp /moved/index.html /site/orbits/index.html && cp /moved/index.html /site/orbits/about.html \
+ && . /root/.ghc-wasm/env \
+ && for w in /site/invaders.wasm /site/square/square.wasm /site/satellites/satellites.wasm; do \
+      node /web/stamp-revision.mjs "$w" "$REVISION" || exit 1; \
+    done \
  && version=$(echo "$REVISION" | cut -c1-7) \
  && for page in invaders:index.html square:square/index.html \
                 satellites/index:satellites/index.html satellites/js:satellites/js/index.html; do \

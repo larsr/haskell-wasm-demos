@@ -22,6 +22,16 @@ for (const u of pages) {
 for (const h of links) { const r = await page.goto(h); await page.waitForTimeout(1000); if (!r || r.status() >= 400) bad.push('link ' + h); }
 check(links.size > 5, `${links.size} links on the site followed`);
 
+// The pages with a Haskell program show the commit the running program was
+// built from (stamped into the .wasm file), the same as the page's own.
+for (const u of ['', 'square/', 'satellites/']) {
+  await page.goto(base + u); await page.waitForTimeout(4000);
+  const link = await page.$eval('#source', a => ({ text: a.textContent, title: a.title, href: a.href }));
+  check(/^source \S+$/.test(link.text) && link.title.startsWith('the program running is built from commit')
+        && link.href.includes('/blob/' + link.title.split(' ').pop() + '/'),
+    `${u || '/'}: the source link names the program's commit (${link.text}; ${link.title})`);
+}
+
 await page.goto(base + 'satellites/predictions/'); await page.waitForTimeout(3000);
 const status = await page.textContent('#status');
 const paths = await page.$$eval('#chart svg path', e => e.length);

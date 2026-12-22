@@ -15,14 +15,14 @@
 <body>
 <!-- The Dockerfile fills in @SOURCE@ and @VERSION@. -->
 <div id="about">
-  <a href="@SOURCE@/demos/invaders/Main.hs">source @VERSION@</a> ·
+  <a id="source" href="@SOURCE@/demos/invaders/Main.hs">source @VERSION@</a> ·
   <a href="square/">rotating square</a> ·
   <a href="satellites/">satellites</a> ·
   <a href="orbits/">orbit predictions</a>
 </div>
 <script type="module">
-import { run } from "./load.js";
-await run("invaders");
+import { run } from "./load.js?v=@VERSION@";
+await run("invaders", "@VERSION@");
 </script>
 </body>
 </html>

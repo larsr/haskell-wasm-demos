@@ -37,7 +37,7 @@
 <script type="importmap">{ "imports": { "satellite.js": "./lib/satellite.js/index.js" } }</script>
 <script type="module">
 import * as sat from 'satellite.js';
-import { groups, snapshot, live, age } from '../satellites-data.js';
+import { groups, snapshot, live, age } from '../satellites-data.js?v=@VERSION@';
 
 const dataUrl = new URL('../data/', document.baseURI);
 const earthRadius = 6371.0; // km; globe.gl's unit of altitude is the globe's radius
