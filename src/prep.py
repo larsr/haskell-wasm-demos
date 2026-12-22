@@ -29,6 +29,7 @@ RUNS = [
     ("simple_act", "Our own model, actual weather", "our own", "actual"),
     ("nodrag", "No drag at all", "none", "none"),
     ("sgp4", "SGP4 fitted to the same day", "SGP4", "none"),
+    ("published", "Published orbit elements, with SGP4", "SGP4, published elements", "published"),
 ]
 SAT_INFO = {
     "GRACEFO-1": "GRACE-FO 1, about 490 km, with accelerometer",
@@ -68,11 +69,15 @@ for i, sat in enumerate(sats):
             if info.get("fit_rms") is not None:
                 rms[i, j, k] = info["fit_rms"]
         # the methods computed by the Haskell library (src/spring_models.sh)
-        p = f"{OUT}/hs-spring/{day.isoformat()}-{sat}.txt"
-        if os.path.exists(p):
+        # and the public element sets from Space-Track (src/published.py)
+        for p in (f"{OUT}/hs-spring/{day.isoformat()}-{sat}.txt", f"{OUT}/published/{day.isoformat()}-{sat}.txt"):
+            if not os.path.exists(p):
+                continue
             index = {r: k for k, (r, *_) in enumerate(RUNS)}
             for line in open(p):
                 q = line.split()
+                if q[0] == "age":
+                    continue
                 if q[0] == "fit":
                     cd[i, j, index[q[1]]], rms[i, j, index[q[1]]] = float(q[2]), float(q[3])
                 else:

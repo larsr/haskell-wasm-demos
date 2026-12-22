@@ -7,7 +7,7 @@ const DAY = 86400;
 
 const RUN_COLOURS = {
   msis_fc: "#7fa7e6", msis_act: "#1f4fa3", dtm_fc: "#f2a56b", dtm_act: "#d9691a",
-  jb_fc: "#8fd19e", jb_act: "#0f8f6f", measured: "#a03bb5", msis3h_act: "#1497b5", simple_fc: "#dcc261", simple_act: "#a88400", nodrag: "#9a9a9a", sgp4: "#d1293d",
+  jb_fc: "#8fd19e", jb_act: "#0f8f6f", measured: "#a03bb5", msis3h_act: "#1497b5", simple_fc: "#dcc261", simple_act: "#a88400", nodrag: "#9a9a9a", sgp4: "#d1293d", published: "#3b3b3b",
 };
 const PALETTE = ["#1f4fa3", "#c2570c", "#1b7f3b", "#a03bb5", "#d1293d", "#5f6b7a", "#b38f00", "#0f8a8a"];
 
@@ -37,8 +37,8 @@ const MANS = { exclude: "Leave out", include: "Include", only: "Only these" };
 const QUESTIONS = [
   { id: "growth", title: "How fast does the error grow?",
     sub: "Error against lead time, for each method",
-    set: { stat: "median", comp: "total", x: "lead", group: "run", rel: "", runs: ["msis_act", "dtm_act", "jb_act", "sgp4", "nodrag"], sats: "all", cond: "all", man: "exclude", scale: "log" },
-    text: "Each line is the median error of all predictions, from the moment of the cut-off (left) to 7 days ahead (right). Along-track error dominates and grows roughly with the square of time, because a small error in drag changes the orbital period, and the timing error then accumulates. The grey line without drag shows how much drag matters at these heights." },
+    set: { stat: "median", comp: "total", x: "lead", group: "run", rel: "", runs: ["msis_act", "dtm_act", "jb_act", "published", "sgp4", "nodrag"], sats: "all", cond: "all", man: "exclude", scale: "log" },
+    text: "Each line is the median error of all predictions, from the moment of the cut-off (left) to 7 days ahead (right). Along-track error dominates and grows roughly with the square of time, because a small error in drag changes the orbital period, and the timing error then accumulates. The grey line without drag shows how much drag matters at these heights. The black line is what anyone can do with the published orbit elements; it starts off by several hundred metres, because those are made from radar tracking, not GPS." },
   { id: "forecast", title: "What does the space-weather forecast cost?",
     sub: "Forecast weather against the weather that actually came",
     set: { stat: "median", comp: "along", x: "lead", group: "run", rel: "", runs: ["msis_fc", "msis_act", "dtm_fc", "dtm_act", "jb_fc", "jb_act"], sats: "all", cond: "all", man: "exclude", scale: "log" },
@@ -63,13 +63,13 @@ const QUESTIONS = [
     sub: "Our own density model, with 16 fitted numbers",
     set: { stat: "median", comp: "total", x: "lead", group: "run", rel: "", runs: ["msis_act", "msis3h_act", "dtm_act", "jb_act", "simple_act"], sats: ["GRACEFO-1", "Swarm-1", "Swarm-2"], cond: "all", man: "exclude", scale: "log" },
     text: "Our own model has 16 fitted numbers, where the others have between a hundred and a thousand. It was fitted to other satellites in 2001-2017, so it has never seen this period. NRLMSISE-00 is shown twice: with one Ap value per day, as Orekit uses it, and with a value every three hours. Only the three low satellites, where the air matters most." },
-  { id: "sgp4", title: "Does physics beat SGP4?",
-    sub: "Error relative to SGP4 fitted to the same data",
-    set: { stat: "median", comp: "total", x: "lead", group: "run", rel: "sgp4", runs: ["msis_fc", "msis_act", "dtm_fc", "jb_fc", "jb_act", "measured"], sats: "all", cond: "all", man: "exclude", scale: "log" },
-    text: "Each prediction's error divided by the SGP4 prediction's error for the same satellite and cut-off; below 1 means better than SGP4. SGP4 here is fitted to one day of precise data, like the other methods. That turns out to treat it badly: the element sets published for these satellites do much better after a few days, so do not read this as the quality of public orbits." },
+  { id: "sgp4", title: "Do we beat the published orbits?",
+    sub: "Error relative to the public element sets",
+    set: { stat: "median", comp: "total", x: "lead", group: "run", rel: "published", runs: ["msis_fc", "jb_fc", "simple_fc", "measured", "sgp4"], sats: "all", cond: "all", man: "exclude", scale: "log" },
+    text: "Each prediction's error divided by the error of the published orbit elements for the same satellite and cut-off: the newest element set that Space-Track had published before the cut-off, run with SGP4, as everyone who uses them does. Below 1 means better than the public orbits. Our predictions start from GPS positions, which exist for few satellites, so they win at first; the question is how long the lead lasts. The red line is SGP4 with numbers we fitted ourselves to one day of precise data: far worse than the published ones, because one day is too short to find SGP4's drag number. Published orbits: data from USSPACECOM, www.space-track.org." },
   { id: "sats", title: "Which satellites are hardest?",
     sub: "3-day error for each satellite",
-    set: { stat: "median", comp: "total", x: "sat", group: "run", rel: "", runs: ["msis_fc", "msis_act", "jb_act", "sgp4"], sats: "all", cond: "all", man: "exclude", scale: "log", lead: 216 },
+    set: { stat: "median", comp: "total", x: "sat", group: "run", rel: "", runs: ["msis_fc", "msis_act", "jb_act", "published", "sgp4"], sats: "all", cond: "all", man: "exclude", scale: "log", lead: 216 },
     text: "Lower satellites feel more drag, so their predictions degrade faster. Sentinel-1A also manoeuvres often to keep its ground track; with Manoeuvres: Only these, you see what a manoeuvre does to a prediction." },
   { id: "where", title: "Where on the orbit does the error build up?",
     sub: "Radial error against latitude and local time",
@@ -286,7 +286,7 @@ function seriesName(key) {
   if (S.group === "run") return M.runs.find((r) => r.id === key).label;
   if (S.group === "sat") return M.sats.find((r) => r.id === key).label;
   if (S.group === "weather") return { forecast: "forecast weather", actual: "actual weather",
-    measured: "measured density", none: "no weather input" }[key];
+    measured: "measured density", none: "no weather input", published: "none: published elements" }[key];
   return key;
 }
 function seriesColour(key, n) {
