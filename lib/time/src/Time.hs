@@ -162,15 +162,22 @@ fromUtc :: UtcTime -> Instant
 fromUtc (UtcTime day@(Day n) s) =
   Instant (fromIntegral (n - 51544) * 86400 + s - 43200 + ttMinusUtc day)
 
--- | The UTC day and second of an instant.
+-- | The UTC day and second of an instant. During a leap second the second
+-- is from 86400 up to 86401.
 toUtc :: Instant -> UtcTime
-toUtc (Instant tt) = UtcTime (Day n) (s - 86400 * fromIntegral (n - 51544))
+toUtc (Instant tt) = case [ u | n <- [guess, guess - 1], Just u <- [on n] ] of
+  u : _ -> u
+  [] -> UtcTime (Day guess) (second guess)
   where
-    -- seconds since 2000-01-01 00:00 UTC, with TT - UTC of the day guessed
-    -- from TT, which is right except within a minute after a leap second
+    -- TT is ahead of UTC (by less than two minutes), so the UTC day is the
+    -- TT day or the one before
     guess = 51544 + floor ((tt + 43200) / 86400)
-    s = tt - ttMinusUtc (Day guess) + 43200
-    n = 51544 + floor (s / 86400)
+    second n = tt - ttMinusUtc (Day n) + 43200 - 86400 * fromIntegral (n - 51544)
+    -- the day n, if the instant is in it: a day with a leap second at its
+    -- end is 86401 s long
+    on n | s >= 0 && s < 86400 + ttMinusUtc (Day (n + 1)) - ttMinusUtc (Day n) = Just (UtcTime (Day n) s)
+         | otherwise = Nothing
+      where s = second n
 
 --------------------------------------------------------------------------------
 -- Other time scales

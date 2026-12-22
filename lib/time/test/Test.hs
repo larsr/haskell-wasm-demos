@@ -17,6 +17,10 @@ checks =
   , ("TT - UTC is 69.184 s since 2017", ttMinusUtc (dayOf (Date 2026 12 22)) == 69.184 && ttMinusUtc (dayOf (Date 2016 12 31)) == 68.184)
   , ("UTC there and back", and [ close (utcSecond (toUtc (fromUtc u))) (utcSecond u) && utcDay (toUtc (fromUtc u)) == utcDay u
                               | d <- [41317, 45000 .. 61000], s <- [0, 1234.5, 86399], let u = UtcTime (fromModifiedJulianDay d) s ])
+  , ("UTC there and back around leap seconds", and [ utcDay v == utcDay u && close (utcSecond v) (utcSecond u)
+                              | d <- [57754, 57204, 56109, 41499],  n <- [d - 1, d], s <- [0, 0.5, 60, 86330, 86340, 86399, 86399.5]
+                                ++ [ 86400.5 | n == d - 1 ], let u = UtcTime (fromModifiedJulianDay n) s, let v = toUtc (fromUtc u) ])
+  , ("a leap second is the 61st second of its minute", utcSecond (toUtc (later (seconds 0.25) (fromUtc (UtcTime (dayOf (Date 2016 12 31)) 86400)))) `close` 86400.25)
   , ("Unix time 0 is 1970-01-01", toUtc (fromUnixMilliseconds 0) == UtcTime (dayOf (Date 1970 1 1)) 0)
   , ("Julian date of J2000 noon UTC", julianDateUtc (fromUtc (UtcTime (dayOf (Date 2000 1 1)) 43200)) == 2451545.0)
   , ("GPS is 18 s ahead of UTC in 2024", close (inSeconds (between (fromUtc (UtcTime (dayOf (Date 2024 5 10)) 0)) (fromGpsDay 60440))) (-18))
