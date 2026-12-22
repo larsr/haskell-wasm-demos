@@ -244,8 +244,9 @@ foreign import javascript unsafe "window.satellitePage.source()" dataSourceJS ::
 -- 0, 1 drag in pixels; 2 wheel; 3, 4 click position (-1 if none) and
 -- 5, 6 canvas size, in CSS pixels; 7 speed of time; 8 1 if "now" was
 -- pressed; 9 milliseconds per frame for computing positions; 10 the time
--- now (milliseconds since 1970); 11 screen pixels per CSS pixel.
-foreign import javascript unsafe "window.satellitePage.poll(new Float64Array(__exports.memory.buffer, $1, 12))"
+-- now (milliseconds since 1970); 11 screen pixels per CSS pixel; 12 1 if
+-- the night side is shaded.
+foreign import javascript unsafe "window.satellitePage.poll(new Float64Array(__exports.memory.buffer, $1, 13))"
   pollInput :: Ptr Double -> IO ()
 
 -- | Shows a text, with @TIME@ replaced by the given Julian date as UTC.
@@ -280,11 +281,11 @@ earthVertex =
 earthFragment =
   "#version 300 es\nprecision mediump float;\n\
   \in vec3 normal; in vec2 texturePosition;\n\
-  \uniform sampler2D picture; uniform vec3 sun;\n\
+  \uniform sampler2D picture; uniform vec3 sun; uniform float night;\n\
   \out vec4 colour;\n\
   \void main() {\n\
   \  float day = smoothstep(-0.08, 0.08, dot(normalize(normal), sun));\n\
-  \  colour = vec4(texture(picture, texturePosition).rgb * mix(0.22, 1.0, day), 1.0);\n\
+  \  colour = vec4(texture(picture, texturePosition).rgb * mix(night, 1.0, day), 1.0);\n\
   \}\n"
 -- Each satellite: position (km) and velocity (km per minute) in TEME at a
 -- time (minutes); it is moved on to the time "now" and turned to Earth-fixed
@@ -466,13 +467,13 @@ clockJd c ms = anchorJd c + (ms - anchorMs c) * speed c / 86400000
 
 -- | What the user did since the last frame (see 'pollInput').
 data Input = Input
-  { dragX, dragY, wheel, clickX, clickY, cssWidth, cssHeight, newSpeed, resetNow, budgetMs, unixMs, pixelRatio :: !Double }
+  { dragX, dragY, wheel, clickX, clickY, cssWidth, cssHeight, newSpeed, resetNow, budgetMs, unixMs, pixelRatio, shadeNight :: !Double }
 
 readInput :: Ptr Double -> IO Input
 readInput p = do
   pollInput p
   let at = peekElemOff p
-  Input <$> at 0 <*> at 1 <*> at 2 <*> at 3 <*> at 4 <*> at 5 <*> at 6 <*> at 7 <*> at 8 <*> at 9 <*> at 10 <*> at 11
+  Input <$> at 0 <*> at 1 <*> at 2 <*> at 3 <*> at 4 <*> at 5 <*> at 6 <*> at 7 <*> at 8 <*> at 9 <*> at 10 <*> at 11 <*> at 12
 
 -- | Running sums for the timings shown, over 30 frames.
 data Stats = Stats
@@ -493,7 +494,7 @@ data Scene = Scene
   , source :: !String
   , initMs :: !Double
   , earthProgram, satelliteProgram, lineProgram :: !Program
-  , uEarthMatrix, uSun, uSatMatrix, uNow, uSize, uHighlight, uLineMatrix, uLineColour :: !Uniform
+  , uEarthMatrix, uSun, uNight, uSatMatrix, uNow, uSize, uHighlight, uLineMatrix, uLineColour :: !Uniform
   , picture :: !JSVal
   , earthArray, satelliteArray, orbitArray, trackArray :: !VertexArray
   , earthCorners :: !Int
@@ -524,6 +525,7 @@ main = do
   let uniform p name = uniformLocation gl p (str name)
   uEarthMatrix <- uniform earthProgram "viewProjection"
   uSun <- uniform earthProgram "sun"
+  uNight <- uniform earthProgram "night"
   uSatMatrix <- uniform satelliteProgram "temeToScreen"
   uNow <- uniform satelliteProgram "now"
   uSize <- uniform satelliteProgram "size"
@@ -546,7 +548,7 @@ main = do
   n <- loadElements
   numbers <- mallocBytes (max 1 n * 9 * 8) :: IO (Ptr Double)
   fillElements numbers (n * 9)
-  input <- mallocBytes (12 * 8) :: IO (Ptr Double)
+  input <- mallocBytes (13 * 8) :: IO (Ptr Double)
   start <- readInput input
   started <- now
   made <- mapM (readElements numbers) [0 .. n - 1]
@@ -668,6 +670,8 @@ frame Scene {..} frameMs = do
   setMatrix uEarthMatrix viewProjection
   let V3 sx sy sz = unturnV gmst (sunDirection jd)
   uniform3 gl uSun sx sy sz
+  -- the night side a fifth as bright, or as the day if the shade is off
+  uniform1 gl uNight (if shadeNight > 0 then 0.22 else 1)
   bindTexture gl picture
   bindVertexArray gl earthArray
   drawArrays gl triangles 0 earthCorners

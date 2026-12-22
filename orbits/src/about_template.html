@@ -232,7 +232,7 @@ take the <b>median</b>: at each moment, half of the predictions were better and 
 <li>The same three, with the <b>actual</b> space weather. Not possible in reality, but the difference shows what the weather forecast costs.</li>
 <li>With the <b>measured density</b> (GRACE-FO only). This is as if we had a perfect density model and a perfect forecast.</li>
 <li>With <b>no air</b> at all, to see how much air matters.</li>
-<li>With <b>SGP4</b>, the standard method for the orbits that are published for all satellites. It is explained just below.</li>
+<li>With <b>SGP4</b>, the standard method for the orbits that are published for all satellites, both with the published numbers and with numbers we fitted ourselves. It is explained just below.</li>
 </ul>
 
 <h3 id="sgp4">What is SGP4?</h3>
@@ -243,7 +243,7 @@ $$\text{position} = \text{SGP4}(\text{a few numbers for the orbit},\ \text{time}
 <p>The numbers for the orbit are <b>data</b>, and they are something else than SGP4 itself. For almost every object in space, the US Space Force publishes new ones about once or a few times a day: how tilted the orbit is, how elongated, how many turns a day, where the satellite was at a certain time, and
 one number for how much the air brakes it. They fit on two lines of text and are called <b>two-line elements</b>, or TLE. The numbers are made to be used with SGP4, and give the wrong answer with anything else.</p>
 <p>In our graphs, "SGP4 fitted to the same day" does not use the published numbers. We chose the numbers ourselves, so that SGP4 agrees as well as possible with the same 24 hours of precise positions that the other methods get. That way only the method differs, not the data behind it.</p>
-<p>But this turned out to be unfair to SGP4. With the published numbers, the same formula misses by 3 km after three days for the three low satellites, where our own fit misses by 14. One day is probably too short to find the number for the air braking in so rough a formula. So the SGP4 line in the graphs shows our fit of it, not how good the published orbits are. (Published orbits: data from USSPACECOM, www.space-track.org.)</p>
+<p>But this turned out to be unfair to SGP4. With the published numbers, the same formula does far better: the black line in the graphs. For each prediction we take the newest element set that had been published before the cut-off, typically 10 hours old. It starts off by about 600 m, because it is made from radar tracking, not GPS, but after three days it misses by about 3 km for the three low satellites, where our own fit of SGP4 misses by 14. One day is probably too short to find the number for the air braking in so rough a formula. Our physical predictions are still better, by about half after three to seven days, but not every time: the published orbit was closer in about a third of the cases. (Published orbits: data from USSPACECOM, www.space-track.org.)</p>
 
 <h2 id="examples">Reading the graphs</h2>
 <p>Here are six questions, each with its graph and the answer we read from it. The headings open the live graph, where you can hover over the lines and change the choices.</p>
@@ -331,7 +331,7 @@ the heat of a storm fades in about 10 hours.</p>
 <p>JB2008 also has a weakness that three months of data did not show. In July and August 2024 it gives ten times too little air at GRACE-FO. One of its formulas uses the difference between two of the solar indices, and that summer the difference was larger than in any earlier year since 2000.</p>
 
 <h2 id="data">The data, file by file</h2>
-<p>Everything is free, and none of it needs an account. This is what the files contain:</p>
+<p>Everything is free, and only the published orbit elements need an account. This is what the files contain:</p>
 <div class="wide"><table>
 <tr><th>Data</th><th>From</th><th>Each line holds</th><th>How often</th><th>Years</th></tr>
 <tr><td>Precise orbits</td><td>TU Graz</td><td>time, position (x, y, z), velocity (x, y, z)</td><td>10 s</td><td>2002 to now</td></tr>
@@ -341,6 +341,7 @@ the heat of a storm fades in about 10 hours.</p>
 <tr><td>Storm heating (DTCFILE)</td><td>Space Environment Technologies</td><td>how many degrees storms have warmed the air, for JB2008</td><td>an hour</td><td>1997 to now</td></tr>
 <tr><td>Forecasts (RSGA)</td><td>US Air Force and NOAA</td><td>a text report with F10.7 and Ap expected for the next three days</td><td>a day</td><td>we have 2022&ndash;2025</td></tr>
 <tr><td>Gravity (EIGEN-6S)</td><td>GFZ and CNES</td><td>$n$, $m$, $C_{nm}$, $S_{nm}$, and how they drift with time</td><td>&ndash;</td><td>&ndash;</td></tr>
+<tr><td>Published orbit elements (GP history)</td><td>Space-Track, from USSPACECOM; free account</td><td>the numbers for SGP4 (two-line elements), when they are valid, and when they were published</td><td>a few times a day</td><td>1957 to now</td></tr>
 <tr><td><i>Not used yet:</i> side wind</td><td>TU Delft</td><td>time, place, speed and direction of the side wind at GRACE-FO</td><td>10 s</td><td>2023 to April 2026</td></tr>
 </table></div>
 <p>NRLMSISE-00, DTM2000, JB2008 and SGP4 are not in the table, because they are formulas and not data.</p>

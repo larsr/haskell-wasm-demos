@@ -2,18 +2,18 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, user-scalable=no">
 <title>Satellites (JavaScript: globe.gl + satellite.js)</title>
 <style>
-  html, body { margin: 0; height: 100%; background: #000; color: #ddd; font: 13px/1.4 ui-monospace, monospace; overflow: hidden; }
+  html, body { height: 100%; margin: 0; background: #000; overflow: hidden; }
   #globe { position: absolute; inset: 0; }
-  #panel { position: absolute; top: 8px; left: 8px; background: #000a; padding: 8px 10px; border-radius: 6px; max-width: 26em; }
+  #panel { position: fixed; left: .6em; top: .4em; font: 13px monospace; color: #ccc; z-index: 1; }
   #panel select, #panel button { font: inherit; background: #222; color: #ddd; border: 1px solid #555; border-radius: 3px; }
   #panel button.on { background: #456; }
-  #info { white-space: pre; margin-top: 6px; }
+  #info { white-space: pre; pointer-events: none; margin-top: .4em; }
   #error { color: #f88; white-space: pre-wrap; }
-  a { color: #8af; }
-  #credit { position: absolute; bottom: 6px; right: 8px; color: #888; font-size: 11px; }
+  #about { position: fixed; right: .6em; bottom: .4em; z-index: 1; font: 12px monospace; color: #777; }
+  #about a { color: inherit; }
 </style>
 </head>
 <body>
@@ -21,11 +21,18 @@
 <div id="panel">
   <div><select id="group"></select> <button id="live" title="Download current data from CelesTrak (at most once per 2 hours)">live data</button></div>
   <div>time: <button data-speed="1" class="on">1×</button><button data-speed="60">60×</button><button data-speed="600">600×</button><button data-speed="0">pause</button><button id="now">now</button></div>
-  <div id="info"></div>
+  <div><button id="night" class="on" title="Shade the side of the Earth where it is night">night side</button></div>
   <div id="error"></div>
-  <div><a href="../">Haskell version</a> · <a href="../../">lambda invaders</a> · <a href="@SOURCE@/web/satellites-js.html">source @VERSION@</a></div>
+  <div id="info">loading…</div>
 </div>
-<div id="credit">Elements: <a href="https://celestrak.org/">CelesTrak</a> · Earth: NASA Blue Marble · globe.gl · satellite.js</div>
+<!-- The Dockerfile fills in @SOURCE@ and @VERSION@. -->
+<div id="about">
+  elements: <a href="https://celestrak.org/">CelesTrak</a> · Earth: NASA · globe.gl · satellite.js ·
+  <a href="../">Haskell version</a> ·
+  <a href="@SOURCE@/web/satellites-js.html">source @VERSION@</a> ·
+  <a href="../../">lambda invaders</a> ·
+  <a href="../../orbits/">orbit predictions</a>
+</div>
 <script src="lib/globe.gl.min.js"></script>
 <script type="importmap">{ "imports": { "satellite.js": "./lib/satellite.js/index.js" } }</script>
 <script type="module">
@@ -50,18 +57,55 @@ $('now').onclick = () => { simAnchor = Date.now(); realAnchor = performance.now(
 const globe = Globe()($('globe'))
   .globeImageUrl(new URL('earth.jpg', dataUrl).href)
   .backgroundColor('#000')
-  .showAtmosphere(true)
+  .showAtmosphere(false)
   .particlesList((d) => d.points)
   .particleLat('lat').particleLng('lng').particleAltitude('alt')
-  .particlesSize(2.5).particlesSizeAttenuation(false)
+  .particlesSize('size').particlesSizeAttenuation(false)
   .particlesColor('color')
   .pathPoints('points') // each point is [lat, lng, altitude], globe.gl's default
   .pathColor('color').pathStroke(1.5).pathResolution(1).pathTransitionDuration(0)
   .enablePointerInteraction(false);
-globe.pointOfView({ altitude: 3.5 });
+// the same apparent size as the Haskell version at the start (26,000 km away, 45° field of view)
+globe.pointOfView({ altitude: 2.6 });
+
+// Night: as in the Haskell version, the side away from the Sun is drawn a
+// fifth as bright, with a soft edge. globe.gl's own lighting is replaced by
+// this, through a change to its material's shaders.
+const Vector3 = globe.camera().position.constructor;
+const sunUniform = { value: new Vector3(1, 0, 0) }, nightUniform = { value: 0.22 };
+const material = globe.globeMaterial();
+material.onBeforeCompile = (shader) => {
+  shader.uniforms.sun = sunUniform; shader.uniforms.night = nightUniform;
+  shader.vertexShader = 'varying vec3 worldNormal;\n' + shader.vertexShader.replace('#include <beginnormal_vertex>',
+    '#include <beginnormal_vertex>\n  worldNormal = normalize(mat3(modelMatrix) * objectNormal);');
+  shader.fragmentShader = 'uniform vec3 sun; uniform float night; varying vec3 worldNormal;\n' + shader.fragmentShader.replace('#include <colorspace_fragment>',
+    `#ifdef USE_MAP
+  float day = smoothstep(-0.08, 0.08, dot(normalize(worldNormal), sun));
+  // the factor is meant for the picture's own (sRGB) values; here they are linear
+  gl_FragColor = vec4(texture2D(map, vMapUv).rgb * pow(mix(night, 1.0, day), 2.2), 1.0);
+  #endif
+  #include <colorspace_fragment>`);
+};
+material.needsUpdate = true;
+$('night').onclick = () => {
+  nightUniform.value = nightUniform.value < 1 ? 1 : 0.22;
+  $('night').classList.toggle('on', nightUniform.value < 1);
+};
+
+// Direction of the Sun in TEME (the Astronomical Almanac's low-precision
+// formula, the same as sunDirection in Main.hs), then as the point on the
+// Earth where it is overhead.
+function sunPoint(date, gmst) {
+  const n = date.valueOf() / 86400000 + 2440587.5 - 2451545.0, rad = Math.PI / 180;
+  const l = (280.460 + 0.9856474 * n) * rad, g = (357.528 + 0.9856003 * n) * rad;
+  const lambda = l + (1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * rad;
+  const eps = (23.439 - 0.0000004 * n) * rad;
+  const x = Math.cos(lambda), y = Math.cos(eps) * Math.sin(lambda), z = Math.sin(eps) * Math.sin(lambda);
+  return [Math.atan2(z, Math.hypot(x, y)) / rad, (Math.atan2(y, x) - gmst) / rad];
+}
 
 // The satellites: name, satrec, and the particle object globe.gl draws.
-let sats = [], dataTime = null, dataSource = '', selected = null, loadMs = 0;
+let sats = [], dataTime = null, dataSource = '', selected = null, loadMs = 0, particleSets = [];
 
 // Colour by kind of orbit, as in the Haskell version.
 function orbitColour(satrec) {
@@ -89,10 +133,11 @@ async function load(fetcher) {
     const sets = new Map();
     for (const s of sats) {
       const c = orbitColour(s.satrec);
-      if (!sets.has(c)) sets.set(c, { points: [], color: c });
+      if (!sets.has(c)) sets.set(c, { points: [], color: c, size: 2.5 });
       sets.get(c).points.push(s.particle);
     }
-    globe.particlesData([...sets.values()]);
+    particleSets = [...sets.values()];
+    globe.particlesData(particleSets);
     globe.pathsData([]);
   } catch (e) {
     $('error').textContent = String(e.message || e);
@@ -100,7 +145,9 @@ async function load(fetcher) {
 }
 
 for (const [g, label] of Object.entries(groups)) $('group').add(new Option(label, g));
-$('group').value = 'active';
+// ?group=... chooses the group, as in the Haskell version
+const startGroup = new URLSearchParams(location.search).get('group');
+$('group').value = groups[startGroup] ? startGroup : 'active';
 $('group').onchange = () => load(() => snapshot(dataUrl, $('group').value));
 $('live').onclick = () => load(() => live($('group').value));
 
@@ -110,8 +157,8 @@ function trajectories(s, now) {
   const periodMin = (2 * Math.PI) / s.satrec.no;
   const gmstNow = sat.gstime(now);
   const orbit = [], track = [];
-  for (let k = 0; k <= 180; k++) {
-    const t = new Date(now.valueOf() + (k / 180) * periodMin * 60000);
+  for (let k = 0; k <= 256; k++) {
+    const t = new Date(now.valueOf() + (k / 256) * periodMin * 60000);
     const pv = sat.propagate(s.satrec, t);
     if (!pv || !pv.position) continue;
     orbit.push(geodetic(pv.position, gmstNow));
@@ -136,7 +183,7 @@ $('globe').addEventListener('click', (ev) => {
 });
 
 // Frame timings: propagation, and globe.gl's own update, averaged.
-let pathsOf = null, pathsAt = 0;
+let pathsOf = null, pathsAt = 0, linesMs = 0;
 let propMs = 0, drawMs = 0, frameMs = 0, last = performance.now(), frames = 0, shown = '';
 function frame() {
   const t0 = performance.now();
@@ -151,11 +198,20 @@ function frame() {
     } else { s.particle.alt = -1; errors++; }
   }
   const t1 = performance.now();
-  globe.particlesData(globe.particlesData().slice()); // tell globe.gl the positions changed
+  // tell globe.gl the positions changed; the selected satellite is drawn
+  // again on top, larger and white
+  globe.particlesData(selected && selected.particle.alt >= 0
+    ? [...particleSets, { points: [selected.particle], color: '#fff', size: 7 }] : particleSets.slice());
+  const [sunLat, sunLng] = sunPoint(now, gmst);
+  const c = globe.getCoords(sunLat, sunLng, 0), r = Math.hypot(c.x, c.y, c.z);
+  sunUniform.value.set(c.x / r, c.y / r, c.z / r);
   // globe.gl rebuilds paths when given new ones, so they are renewed only
   // when the selection changes or twice a second.
   if (selected && (selected !== pathsOf || t0 - pathsAt > 500)) {
-    globe.pathsData(trajectories(selected, now)); pathsOf = selected; pathsAt = t0;
+    const l0 = performance.now();
+    const paths = trajectories(selected, now);
+    linesMs = performance.now() - l0;
+    globe.pathsData(paths); pathsOf = selected; pathsAt = t0;
   }
   const t2 = performance.now();
   propMs += t1 - t0; drawMs += t2 - t1; frameMs += t0 - last; last = t0; frames++;
@@ -174,13 +230,14 @@ function frame() {
     const p = selected.particle;
     sel = `${selected.name} (${selected.id})\n` +
       `  height ${(p.alt * earthRadius).toFixed(0)} km, period ${(2 * Math.PI / selected.satrec.no).toFixed(1)} min\n` +
-      `  latitude ${p.lat.toFixed(2)}°, longitude ${p.lng.toFixed(2)}°`;
+      `  latitude ${p.lat.toFixed(2)}°, longitude ${p.lng.toFixed(2)}°\n` +
+      `  orbit and track: 2 × 257 points in ${linesMs.toFixed(2)} ms`;
   }
   $('info').textContent = `${now.toISOString().slice(0, 19).replace('T', ' ')} UTC\n` + shown + sel;
   requestAnimationFrame(frame);
 }
 
-await load(() => snapshot(dataUrl, 'active'));
+await load(() => snapshot(dataUrl, $('group').value));
 window.satellitesReady = true;
 requestAnimationFrame(frame);
 </script>

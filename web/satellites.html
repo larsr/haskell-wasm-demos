@@ -20,6 +20,7 @@
 <div id="panel">
   <div><select id="group"></select> <button id="live" title="Download current data from CelesTrak (at most once per 2 hours)">live data</button></div>
   <div>time: <button data-speed="1" class="on">1×</button><button data-speed="60">60×</button><button data-speed="600">600×</button><button data-speed="0">pause</button><button id="now">now</button></div>
+  <div><button id="night" class="on" title="Shade the side of the Earth where it is night">night side</button></div>
   <div id="error"></div>
   <div id="info">loading…</div>
 </div>
@@ -49,7 +50,8 @@ $('group').onchange = () => { params.delete('live'); reload({}); };
 $('live').onclick = () => reload({ live: '1' });
 if (params.get('live')) $('live').classList.add('on');
 
-const input = { dx: 0, dy: 0, wheel: 0, clickX: -1, clickY: -1, speed: 1, now: 0, down: null };
+const input = { dx: 0, dy: 0, wheel: 0, clickX: -1, clickY: -1, speed: 1, now: 0, down: null, night: 1 };
+$('night').onclick = () => { input.night = 1 - input.night; $('night').classList.toggle('on', input.night === 1); };
 for (const b of document.querySelectorAll('[data-speed]')) {
   b.onclick = () => {
     input.speed = Number(b.dataset.speed);
@@ -84,7 +86,7 @@ window.satellitePage = {
     const c = document.querySelector('canvas');
     a[0] = input.dx; a[1] = input.dy; a[2] = input.wheel; a[3] = input.clickX; a[4] = input.clickY;
     a[5] = c ? c.clientWidth : 1; a[6] = c ? c.clientHeight : 1;
-    a[7] = input.speed; a[8] = input.now; a[9] = budget; a[10] = Date.now(); a[11] = devicePixelRatio;
+    a[7] = input.speed; a[8] = input.now; a[9] = budget; a[10] = Date.now(); a[11] = devicePixelRatio; a[12] = input.night;
     input.dx = input.dy = input.wheel = input.now = 0; input.clickX = input.clickY = -1;
   },
 };
