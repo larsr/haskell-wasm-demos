@@ -16,10 +16,11 @@ RUN git init -q /tmp/installer \
 
 # The library that gives Haskell's runtime its system calls in the browser,
 # and the libraries of the JavaScript version of the satellites, which is
-# there to compare with.
+# there to compare with: exactly the versions in web/packages/package-lock.json
+# (checked against its checksums), and none of their install scripts run.
+COPY web/packages/package.json web/packages/package-lock.json /deps/
 RUN . /root/.ghc-wasm/env \
- && npm install --prefix /wasi @bjorn3/browser_wasi_shim@0.4.2 \
- && npm install --prefix /js globe.gl@2.46.2 satellite.js@7.2.0
+ && cd /deps && npm ci --ignore-scripts --no-audit --no-fund
 
 WORKDIR /src
 COPY demos/square/Main.hs square/Main.hs
@@ -57,14 +58,14 @@ COPY satellites/predictions/moved /moved
 ARG REPO_URL=https://github.com/larsr/haskell-wasm-demos
 ARG REVISION=main
 RUN mkdir -p /site/square /site/satellites/js/lib /site/orbits \
- && cp -r /wasi/node_modules/@bjorn3/browser_wasi_shim/dist /site/wasi \
+ && cp -r /deps/node_modules/@bjorn3/browser_wasi_shim/dist /site/wasi \
  && cp /web/load.js /site/ \
  && cp /out/invaders.wasm /out/invaders.js /site/ \
  && cp /out/square.wasm /out/square.js /site/square/ \
  && cp /out/satellites.wasm /out/satellites.js /web/satellites/satellites-data.js /site/satellites/ \
  && cp -r /satellite-data /site/satellites/data && rm /site/satellites/data/README.md /site/satellites/data/fetch.sh /site/satellites/data/fetch_catalogue.py \
- && cp /js/node_modules/globe.gl/dist/globe.gl.min.js /site/satellites/js/lib/ \
- && cp -r /js/node_modules/satellite.js/dist /site/satellites/js/lib/satellite.js \
+ && cp /deps/node_modules/globe.gl/dist/globe.gl.min.js /site/satellites/js/lib/ \
+ && cp -r /deps/node_modules/satellite.js/dist /site/satellites/js/lib/satellite.js \
  && find /site/satellites/js/lib -name '*.d.ts' -delete \
  && cp -r /predictions /site/satellites/predictions \
  && cp /moved/index.html /site/orbits/index.html && cp /moved/index.html /site/orbits/about.html \

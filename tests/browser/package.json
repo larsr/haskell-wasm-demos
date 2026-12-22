@@ -2,6 +2,6 @@
   "private": true,
   "description": "Browser checks of the site; see run.sh",
   "dependencies": {
-    "playwright": "1.49.0"
+    "playwright": "1.66.1"
   }
 }

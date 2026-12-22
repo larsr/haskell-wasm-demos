@@ -1,3 +1,5 @@
 *.zip
 /_dev/
 dist-newstyle/
+# The Space-Track account (name and password): never in git
+/space-track.txt

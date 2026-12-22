@@ -1,0 +1,17 @@
+# Only what the Dockerfile copies goes to Docker: nothing else from the
+# working folder (the Space-Track account file, data, builds) is sent.
+*
+!demos/invaders/Main.hs
+!demos/invaders/index.html
+!demos/square/Main.hs
+!demos/square/index.html
+!satellites/viewer/*.hs
+!satellites/viewer/web
+!satellites/viewer/data
+!satellites/predictions/web
+!satellites/predictions/moved
+!lib/*/src
+!web/load.js
+!web/stamp-revision.mjs
+!web/packages/package.json
+!web/packages/package-lock.json

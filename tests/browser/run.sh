@@ -13,5 +13,5 @@ docker run -d --rm --name $name -p 127.0.0.1:$port:80 "$image" > /dev/null
 trap 'docker stop $name > /dev/null' EXIT
 sleep 1
 docker run --rm --network host -u "$(id -u):$(id -g)" -e HOME=/tmp \
-  -v "$here:/tests" -w /tests mcr.microsoft.com/playwright:v1.49.0-noble \
+  -v "$here:/tests" -w /tests mcr.microsoft.com/playwright:v1.66.1-noble \
   sh -c "npm ci --silent --no-audit --no-fund && node site.mjs http://127.0.0.1:$port/ && node viewer.mjs http://127.0.0.1:$port/"

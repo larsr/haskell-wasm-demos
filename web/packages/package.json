@@ -1,0 +1,9 @@
+{
+  "private": true,
+  "description": "The JavaScript packages the site ships (see the Dockerfile). package-lock.json fixes every version, the packages' own dependencies included, with checksums; update with: npm install --package-lock-only --ignore-scripts",
+  "dependencies": {
+    "@bjorn3/browser_wasi_shim": "0.4.2",
+    "globe.gl": "2.46.2",
+    "satellite.js": "7.2.0"
+  }
+}
