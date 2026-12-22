@@ -12,6 +12,7 @@ import Predictions.GeometricForce
 import Predictions.Gravity (coeffsAt, hourly, byOrder)
 import qualified Predictions.Motion as I
 import Table.Text (table)
+import Geometry.Frame (In (..))
 import Geometry.Vector (V3 (..), norm, (^-^))
 import Time (later, seconds)
 import System.CPUTime (getCPUTime)
@@ -35,7 +36,7 @@ main = do
         , ("sun", tide (num "gm_sun") sun), ("moon", tide (num "gm_moon") moon)
         , ("srp", sunlight (num "srp_p_ref" * num "srp_d_ref" ^ (2 :: Int) * perMass "srp_area" "cr")
                     (lighting (num "earth_a") (num "earth_f") (num "sun_radius")))
-        , ("drag", drag (\w _ -> measured c (env c (time w)) (V3 0 0 0)) (perMass "area" "cd")) ]
+        , ("drag", drag (\w _ -> measured c (env c (time w)) (In (V3 0 0 0))) (perMass "area" "cd")) ]
       exact = byOrder . coeffsAt (field c) . (\t -> later (seconds t) (epoch c))
       cached = const (byOrder (hourly (field c) (epoch c) (seconds (-90000)) (seconds 700000) 0))
       world = fromEnv . env c

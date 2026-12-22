@@ -6,7 +6,7 @@ import Geometry.Ellipsoid
 import Space.Sun (sunOverEarth)
 import Geometry.Vector
 import Predictions.Weather
-import Time (UtcTime (..), fromModifiedJulianDay)
+import Time (Day, UtcTime (..), fromModifiedJulianDay, modifiedJulianDay)
 
 data Point = Point
   { when' :: !UtcTime
@@ -15,11 +15,14 @@ data Point = Point
   , rho :: !Double -- ^ kg/m³
   }
 
--- | Arguments: weather, first day and the day after the last (MJD), and n to
+-- | Arguments: weather, the first day and the day after the last, and n to
 -- keep one point in n. Days whose F10.7 is spoilt by a flare are left out.
-readMeasured :: Weather -> Double -> Double -> Int -> FilePath -> IO [Point]
-readMeasured w first end n file = do
+-- The file is described in 'Predictions.Datasets.thinnedDensity'.
+readMeasured :: Weather -> Day -> Day -> Int -> FilePath -> IO [Point]
+readMeasured w firstDay endDay n file = do
   rows <- table file
+  let first = fromIntegral (modifiedJulianDay firstDay)
+      end = fromIntegral (modifiedJulianDay endDay)
   pure [ p | (k, r@(t : _)) <- zip [0 :: Int ..] rows, k `mod` n == 0, t >= first, t < end
            , Just p <- [point r]
            , let m = when' p, all (< 2 * fluxMean w m) [fluxYesterday w m, fluxNow w m] ]

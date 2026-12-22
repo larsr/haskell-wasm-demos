@@ -49,7 +49,8 @@ data Field = Field
 year :: Double
 year = 365.25 * 86400
 
--- | Read a field in the ICGEM format, up to the given degree and order.
+-- | Read a field in the ICGEM format, up to the given degree and order (see
+-- 'Predictions.Datasets.gravityField').
 readField :: Int -> FilePath -> IO Field
 readField deg path = do
   ls <- map B.words . B.lines <$> B.readFile path

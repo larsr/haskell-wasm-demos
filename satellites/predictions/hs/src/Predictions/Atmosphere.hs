@@ -11,7 +11,9 @@ import Predictions.Env (Env (..))
 import Predictions.Force (Atmosphere)
 import Geometry.Ellipsoid
 import Predictions.SolarIndices (SolarIndices, indicesAt)
+import Geometry.Frame (In (..), turn)
 import Geometry.Vector
+import Space.Frame (EarthFixed)
 import Predictions.Weather
 import Time
 
@@ -22,8 +24,8 @@ data Here = Here
   , position, sunAt :: !V3 -- ^ Earth-fixed. Only the direction matters for the Sun
   }
 
-here :: Double -> Double -> UtcTime -> V3 -> V3 -> Here
-here a f m r = Here m (geodetic a f r) r
+here :: Double -> Double -> UtcTime -> In EarthFixed -> In EarthFixed -> Here
+here a f m (In r) (In s) = Here m (geodetic a f r) r s
 
 -- | kg/m³
 type Model = Here -> Double
@@ -47,4 +49,4 @@ models w s =
 -- flattening, and the start of the prediction.
 onOrbit :: Double -> Double -> Instant -> Model -> Atmosphere
 onOrbit a f start model env r =
-  model (here a f (toUtc (later (seconds (time env)) start)) r (rotate (toEarth env) (sun env)))
+  model (here a f (toUtc (later (seconds (time env)) start)) r (turn (toEarth env) (sun env)))

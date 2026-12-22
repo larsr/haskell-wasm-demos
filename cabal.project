@@ -3,6 +3,7 @@
 -- browser; see the Dockerfile.) Only packages that come with GHC are used.
 packages:
     lib/time
+    lib/quantity
     lib/geometry
     lib/numerics
     lib/table

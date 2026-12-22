@@ -7,7 +7,7 @@ module Catalogue
   , Freshness (..), freshness, freshnessName
   , ColourBy (..), colourByFromCode, Colour, colourOf, colourKey
   , Filter, filterFromMask, isShown
-  , positionAt, trajectory, periodMinutes
+  , positionAt, trajectory, periodOf
   ) where
 
 import GHC.Arr (Array, unsafeAt)
@@ -15,7 +15,7 @@ import Geometry.Frame (In (..), turn)
 import Geometry.Vector (V3 (..), norm, (*^))
 import Space.Frame (EarthFixed, Teme, earthTurn)
 import Space.Sgp4 (Elements (..), Satrec, meanMotion, sgp4)
-import Time (Instant, between, inDays, inMinutes, later, minutes)
+import Time (Duration, Instant, between, inDays, inMinutes, later, minutes)
 
 -- | What is known about the satellites, fixed after loading.
 data Catalogue = Catalogue
@@ -81,14 +81,14 @@ colourByFromCode k = case k of
 
 type Colour = (Double, Double, Double)
 
--- | Minutes per revolution.
-periodMinutes :: Catalogue -> Satellite -> Double
-periodMinutes c (Satellite i) = 2 * pi / meanMotion (satrecs c `unsafeAt` i)
+-- | The time of one revolution.
+periodOf :: Catalogue -> Satellite -> Duration
+periodOf c (Satellite i) = minutes (2 * pi / meanMotion (satrecs c `unsafeAt` i))
 
 -- | The colour of a satellite, and the line of the key it belongs to.
 colourOf :: ColourBy -> Catalogue -> Instant -> Satellite -> (Int, Colour)
 colourOf by c t s@(Satellite i) = case by of
-  ByOrbit -> orbitColour (periodMinutes c s) (elEcco (elements c `unsafeAt` i))
+  ByOrbit -> orbitColour (inMinutes (periodOf c s)) (elEcco (elements c `unsafeAt` i))
   ByKind -> let k = kinds c `unsafeAt` i in (fromEnum k, kindColour k)
   ByFreshness -> let f = freshness c t s in (fromEnum f, freshnessColour f)
 
@@ -160,7 +160,7 @@ trajectory :: Catalogue -> Double -> Instant -> Satellite -> ([In Teme], [In Ear
 trajectory c radius t s = unzip
   [ (p, In ((radius / norm v) *^ v))
   | k <- [0 .. steps]
-  , let at = later (minutes (periodMinutes c s * fromIntegral k / fromIntegral steps)) t
+  , let at = later (minutes (inMinutes (periodOf c s) * fromIntegral k / fromIntegral steps)) t
   , Just p <- [positionAt c at s]
   , let In v = turn (earthTurn at) p
   ]

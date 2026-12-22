@@ -4,7 +4,7 @@
 -- a 'Turn' between two frames carries a vector from one to the other.
 module Geometry.Frame
   ( In (..), Turn
-  , turn, turnBack, aboutZ, then'
+  , turn, turnBack, aboutZ, then', fromRotation, rotationOf
   , turnMatrix
   ) where
 
@@ -17,6 +17,13 @@ newtype In f = In { coordinates :: V3 }
 -- | How the axes of frame b lie in frame a: a rotation that takes the
 -- coordinates of a vector in a to its coordinates in b.
 newtype Turn a b = Turn Rot
+
+-- | The turn that the rotation does to coordinates.
+fromRotation :: Rot -> Turn a b
+fromRotation = Turn
+
+rotationOf :: Turn a b -> Rot
+rotationOf (Turn r) = r
 
 turn :: Turn a b -> In a -> In b
 turn (Turn r) (In v) = In (rotate r v)

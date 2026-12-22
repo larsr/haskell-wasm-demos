@@ -6,17 +6,18 @@
 -- without touching the forces: they only see an 'Env'.
 module Predictions.Env (Env (..), tableEnv) where
 
+import Geometry.Frame (In (..), Turn, fromRotation)
 import Numerics.Samples
-import Geometry.Vector
+import Space.Frame (EarthFixed, Gcrf)
 
 data Env = Env
   { time :: !Double -- ^ seconds since the start of the prediction
-  , toEarth :: !Rot -- ^ from GCRF (inertial) to ITRF (Earth-fixed)
-  , spin :: !V3 -- ^ the Earth's angular velocity in GCRF, rad/s
-  , sun, moon :: !V3 -- ^ positions in GCRF, m
+  , toEarth :: !(Turn Gcrf EarthFixed) -- ^ how the Earth is turned
+  , spin :: !(In Gcrf) -- ^ the Earth's angular velocity, rad/s
+  , sun, moon :: !(In Gcrf) -- ^ positions, m
   }
 
 -- | From rows of: t, the matrix GCRF -> ITRF, spin, Sun, Moon.
 tableEnv :: [[Double]] -> Double -> Env
-tableEnv rows = \t -> Env t (turning s 0 t) (cubicV3 s 9 t) (cubicV3 s 12 t) (cubicV3 s 15 t)
+tableEnv rows = \t -> Env t (fromRotation (turning s 0 t)) (In (cubicV3 s 9 t)) (In (cubicV3 s 12 t)) (In (cubicV3 s 15 t))
   where s = samples [ (t, v) | t : v <- rows ]

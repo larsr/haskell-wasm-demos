@@ -34,10 +34,11 @@ the packages that come with GHC:
 | library | what it gives |
 |---|---|
 | [`lib/time`](lib/time/src/Time.hs) | instants and durations (different types), the calendar, UTC with leap seconds, TT, GPS, Julian dates |
+| [`lib/quantity`](lib/quantity/src/Quantity.hs) | angles and lengths, each a type of its own |
 | [`lib/geometry`](lib/geometry/src/Geometry/) | vectors and rotations, vectors tagged with their frame of reference, 4×4 matrices for drawing, places over an ellipsoid |
 | [`lib/numerics`](lib/numerics/src/Numerics/) | interpolation, least squares, integrating a motion (Runge-Kutta, extrapolation) |
-| [`lib/table`](lib/table/src/Table/) | reading tables of numbers from text |
-| [`lib/space`](lib/space/src/Space/) | SGP4, two-line elements, the frames near the Earth, the Sun's direction |
+| [`lib/table`](lib/table/src/Table/) | reading tables of numbers from text; describing data sets (source, format, columns and units) |
+| [`lib/space`](lib/space/src/Space/) | SGP4, two-line elements, the frames near the Earth (GCRF, TEME, Earth-fixed), the Sun's direction |
 | [`lib/browser`](lib/browser/src/Browser/) | WebGL2 and the page's clock, for GHC's WebAssembly backend |
 
 `cabal build all` at the top builds the libraries and the programs of the

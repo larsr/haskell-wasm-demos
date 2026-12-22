@@ -20,7 +20,7 @@ import Predictions.SolarIndices (readSolarIndices)
 import Geometry.Vector
 import Predictions.Weather
 import System.Environment (getArgs)
-import Time (UtcTime (..), fromModifiedJulianDay, modifiedJulianDay)
+import Time (Day, UtcTime (..), fromModifiedJulianDay, modifiedJulianDay)
 import Text.Printf (printf)
 
 main :: IO ()
@@ -30,7 +30,7 @@ main = do
     [sw, sol, dtc, first, end, every, file] -> do
       w <- readWeather sw
       s <- readSolarIndices sol dtc
-      points <- readMeasured w (read first) (read end) (read every) file
+      points <- readMeasured w (day first) (day end) (read every) file
       printf "%d points\n%-8s %8s %8s %8s %8s\n" (length points) "" "bias" "scatter" "change" "storms"
       forM_ (models w s) $ \(name, model) -> do
         let pairs = [ (p, model (hereOf p)) | p <- points ]
@@ -53,3 +53,7 @@ main = do
 hereOf :: Point -> Here
 hereOf p = Here (when' p) (place p) (V3 (cos b * cos l) (cos b * sin l) (sin b)) (sunThere p)
   where Place b l _ = place p -- for the position only the longitude is used
+
+-- | A day given as its modified Julian day number.
+day :: String -> Day
+day = fromModifiedJulianDay . read

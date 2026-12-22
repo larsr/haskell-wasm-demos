@@ -11,6 +11,7 @@ import Data.Complex
 import Predictions.Env (Env)
 import qualified Predictions.Env as E
 import Predictions.Geometric
+import Geometry.Frame (In (..), rotationOf)
 import Geometry.Vector (Rot (..), V3 (..))
 
 -- | The surroundings at one moment. The rotor takes inertial to Earth-fixed
@@ -18,8 +19,8 @@ import Geometry.Vector (Rot (..), V3 (..))
 data World = World { time :: !Double, toEarth, spin, sun, moon :: !MV }
 
 fromEnv :: Env -> World
-fromEnv e = World (E.time e) (scalar w - plane x y z) (i3 * fromV3 (E.spin e)) (fromV3 (E.sun e)) (fromV3 (E.moon e))
-  where Rot w (V3 x y z) = E.toEarth e
+fromEnv e = World (E.time e) (scalar w - plane x y z) (i3 * fromV3 (coordinates (E.spin e))) (fromV3 (coordinates (E.sun e))) (fromV3 (coordinates (E.moon e)))
+  where Rot w (V3 x y z) = rotationOf (E.toEarth e)
 
 -- | Acceleration from the surroundings, position and velocity.
 type Force = World -> MV -> MV -> MV

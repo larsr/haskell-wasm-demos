@@ -8,5 +8,5 @@ library
     default-language: GHC2021
     ghc-options:      -O2 -Wall
     hs-source-dirs:   src
-    exposed-modules:  Table.Text
+    exposed-modules:  Table.Text, Table.Dataset
     build-depends:    base, bytestring

@@ -1,0 +1,12 @@
+cabal-version:      3.0
+name:               lib-quantity
+version:            0.1.0.0
+synopsis:           Angles and lengths as types of their own
+build-type:         Simple
+
+library
+    default-language: GHC2021
+    ghc-options:      -O2 -Wall
+    hs-source-dirs:   src
+    exposed-modules:  Quantity
+    build-depends:    base

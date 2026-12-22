@@ -9,4 +9,4 @@ library
     ghc-options:      -O2 -Wall
     hs-source-dirs:   src
     exposed-modules:  Space.Sgp4, Space.Tle, Space.Sun, Space.Frame
-    build-depends:    base, lib-time, lib-geometry
+    build-depends:    base, lib-time, lib-quantity, lib-geometry

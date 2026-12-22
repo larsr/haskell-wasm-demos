@@ -27,12 +27,12 @@ import Foreign.Storable (peekElemOff, pokeElemOff)
 import GHC.Arr (listArray, unsafeAt)
 import GHC.Float (double2Float)
 import GHC.Wasm.Prim (JSVal)
-import Geometry.Ellipsoid (Place (..))
 import Geometry.Frame (In (..), turn, turnMatrix)
 import Geometry.Matrix
 import Geometry.Vector
 import Prelude hiding (lines)
-import Space.Frame (EarthFixed, Teme, earthTurn, placeOver)
+import Quantity (inDegrees, inKilometres)
+import Space.Frame (EarthFixed, GroundPoint (..), Teme, earthTurn, overGround)
 import Space.Sgp4 (Elements, OpsMode (..), fromOmm, sgp4, sgp4init)
 import Space.Sun (towardsSun)
 import Time
@@ -610,9 +610,9 @@ frame Scene {..} frameMs = do
       drawArrays gl points i 1
       -- The lines are computed again when the satellite has gone 1/256 of
       -- the way round since they were last computed.
-      let period = periodMinutes cat sat
+      let period = periodOf cat sat
       old <- readIORef lineCache
-      when (lineSat old /= i || lineView old /= view || abs (inMinutes (between (lineTime old) t)) > period / 256) do
+      when (lineSat old /= i || lineView old /= view || abs (inMinutes (between (lineTime old) t)) > inMinutes period / 256) do
         t0 <- now
         let (orbit, track) = trajectory cat (globeRadius * 1.003) t sat
         orbitN <- writeV3s linePoints (map coordinates orbit)
@@ -634,7 +634,7 @@ frame Scene {..} frameMs = do
       uniform4 gl uLineColour 1 0.55 0.25 1
       bindVertexArray gl trackArray
       drawArrays gl (if view == FlatMap then lines else lineStrip) 0 trackCount
-      pure (describe name (kinds cat `unsafeAt` i) (inDays (between (epochs cat `unsafeAt` i) t)) period linesMs
+      pure (describe name (kinds cat `unsafeAt` i) (between (epochs cat `unsafeAt` i) t) period linesMs
               (turn toEarth <$> positionAt cat t sat))
   finished <- now
 
@@ -690,25 +690,25 @@ summary n shownN errorCount source initMs Stats {..} =
 
 -- | The lines about the selected satellite: its name, kind, how old its
 -- elements are, and where it is.
-describe :: String -> Kind -> Double -> Double -> Double -> Maybe (In EarthFixed) -> [String]
+describe :: String -> Kind -> Duration -> Duration -> Double -> Maybe (In EarthFixed) -> [String]
 describe name kind age _ _ Nothing = [name, "  " ++ kindName kind ++ ", elements " ++ ageText age ++ " old", "  cannot be computed at this time"]
 describe name kind age period linesMs (Just p) =
   [ name
   , "  " ++ kindName kind ++ ", elements " ++ ageText age ++ " old"
-  , "  height " ++ fixed 0 (height place) ++ " km, period " ++ fixed 1 period ++ " min"
-  , "  latitude " ++ fixed 2 (degrees (latitude place)) ++ "°, longitude " ++ fixed 2 (degrees (longitude place)) ++ "°"
+  , "  height " ++ fixed 0 (inKilometres (height place)) ++ " km, period " ++ fixed 1 (inMinutes period) ++ " min"
+  , "  latitude " ++ fixed 2 (inDegrees (latitude place)) ++ "°, longitude " ++ fixed 2 (inDegrees (longitude place)) ++ "°"
   , "  orbit and track: 2 × 257 points in " ++ fixed 2 linesMs ++ " ms"
   ]
   where
-    place = placeOver p
-    degrees = (* (180 / pi))
+    place = overGround p
 
 -- | "5.2 hours", "3.1 days", "12 years".
-ageText :: Double -> String
-ageText d
+ageText :: Duration -> String
+ageText age
   | d < 1 = fixed 1 (d * 24) ++ " hours"
   | d < 365 = fixed 1 d ++ " days"
   | otherwise = fixed 0 (d / 365.25) ++ " years"
+  where d = inDays age
 
 -- | A number with a given count of decimals.
 fixed :: Int -> Double -> String

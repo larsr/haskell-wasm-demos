@@ -8,7 +8,7 @@ common shared
     default-language: GHC2021
     ghc-options:      -O2 -Wall
     build-depends:    base, array, bytestring, containers,
-                      lib-time, lib-geometry, lib-numerics, lib-table, lib-space
+                      lib-time, lib-quantity, lib-geometry, lib-numerics, lib-table, lib-space
 
 -- Only packages that come with GHC.
 library
@@ -17,7 +17,7 @@ library
     exposed-modules:  Predictions.Gravity,
                       Predictions.Env, Predictions.Force, Predictions.Motion, Predictions.Compare,
                       Predictions.Case, Predictions.Weather, Predictions.SolarIndices,
-                      Predictions.Atmosphere, Predictions.Measured,
+                      Predictions.Atmosphere, Predictions.Measured, Predictions.Datasets,
                       Predictions.Density.Msis, Predictions.Density.MsisTables,
                       Predictions.Density.Dtm, Predictions.Density.DtmTables,
                       Predictions.Density.Jb2008, Predictions.Density.Simple,
@@ -88,4 +88,11 @@ executable compare-geometric
     import:           shared
     hs-source-dirs:   app
     main-is:          CompareGeometric.hs
+    build-depends:    predictions
+
+-- Lists the data sets used, their sources and columns.
+executable datasets
+    import:           shared
+    hs-source-dirs:   app
+    main-is:          Datasets.hs
     build-depends:    predictions

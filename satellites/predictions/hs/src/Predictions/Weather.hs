@@ -55,7 +55,8 @@ data Weather = Weather
   , lastDaily :: !Int -- ^ date of the last line before the monthly ones
   }
 
--- | Read CelesTrak's fixed-width text format (CSSI 1.2).
+-- | Read CelesTrak's fixed-width text format (CSSI 1.2); the data set is
+-- described in 'Predictions.Datasets.spaceWeather'.
 readWeather :: FilePath -> IO Weather
 readWeather path = do
   ls <- map (B.takeWhile (/= '\r')) . B.lines <$> B.readFile path

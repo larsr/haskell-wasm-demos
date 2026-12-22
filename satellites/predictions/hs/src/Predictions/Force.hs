@@ -13,8 +13,10 @@ module Predictions.Force
 import Predictions.Env
 import Predictions.Gravity (Coeffs, harmonics)
 import Numerics.Samples (Samples, linear)
+import Geometry.Frame (In (..), turn, turnBack)
 import Geometry.Vector
 import Numerics.Integrate (State (..))
+import Space.Frame (EarthFixed, Gcrf)
 
 -- A satellite's 'State' is its position (m) and velocity (m/s) in GCRF.
 
@@ -31,15 +33,15 @@ central mu _ (State r _) = (-mu / norm r ^ (3 :: Int)) *^ r
 -- coefficients are a function of time, as they change slowly.
 gravity :: (Double -> Coeffs) -> Force
 gravity coeffs env (State r _) =
-  rotate (inverse (toEarth env)) (harmonics (coeffs (time env)) (rotate (toEarth env) r))
+  coordinates (turnBack (toEarth env) (In (harmonics (coeffs (time env)) (coordinates (turn (toEarth env) (In r))))))
 
 -- | The Sun or the Moon pulls on the satellite, but also on the Earth, and
 -- our origin follows the Earth. Only the difference (the tide) is felt:
 -- a = GM ((s - r)/|s - r|³ - s/|s|³).
-thirdBody :: Double -> (Env -> V3) -> Force
+thirdBody :: Double -> (Env -> In Gcrf) -> Force
 thirdBody mu body env (State r _) =
   (mu / norm d ^ (3 :: Int)) *^ d ^-^ (mu / norm s ^ (3 :: Int)) *^ s
-  where s = body env; d = s ^-^ r
+  where s = coordinates (body env); d = s ^-^ r
 
 -- | A sphere exposed to light or air: area (m²), mass (kg), and how
 -- strongly it reacts (Cr for light, Cd for air).
@@ -51,7 +53,7 @@ data Ball = Ball { area, mass, coefficient :: Double }
 sunlight :: Double -> Double -> (Env -> V3 -> Double) -> Ball -> Force
 sunlight p d0 lit ball env (State r _) =
   (lit env r * p * (d0 / norm d) ^ (2 :: Int) * coefficient ball * area ball / mass ball / norm d) *^ d
-  where d = r ^-^ sun env
+  where d = r ^-^ coordinates (sun env)
 
 -- | The fraction of the Sun's disc that is visible, from 0 (umbra) to 1.
 -- The Earth is an ellipsoid (equatorial radius a, flattening f); the Sun
@@ -63,8 +65,8 @@ lighting a f rSun env r
   | apart - earth - disc >= -1e-10 = 1
   | otherwise = 1 - (segment disc x1 + segment earth x2) / (pi * disc * disc)
   where
-    p = rotate (toEarth env) r
-    s = rotate (toEarth env) (sun env)
+    p = coordinates (turn (toEarth env) (In r))
+    s = coordinates (turn (toEarth env) (sun env))
     toSun = s ^-^ p
     apart = angle (neg p) toSun -- between the Earth's centre and the Sun
     earth = angle (limb ^-^ p) (neg p) -- angular radius of the Earth towards the Sun
@@ -93,8 +95,8 @@ lighting a f rSun env r
            in if norm (t1 ^-^ s) <= norm (t2 ^-^ s) then t1 else t2
     vx (V3 k _ _) = k; vy (V3 _ k _) = k; vz (V3 _ _ k) = k
 
--- | Air density (kg/m³) at a moment and an Earth-fixed position.
-type Atmosphere = Env -> V3 -> Double
+-- | Air density (kg/m³) at a moment and a position (m).
+type Atmosphere = Env -> In EarthFixed -> Double
 
 -- | Air resistance: a = -½ ρ Cd A/m |v'| v', where v' is the velocity
 -- through the air, and the air turns with the Earth.
@@ -102,8 +104,8 @@ drag :: Atmosphere -> Ball -> Force
 drag air ball env (State r v) =
   (-0.5 * rho * coefficient ball * area ball / mass ball * norm v') *^ v'
   where
-    v' = v ^-^ cross (spin env) r
-    rho = air env (rotate (toEarth env) r)
+    v' = v ^-^ cross (coordinates (spin env)) r
+    rho = air env (turn (toEarth env) (In r))
 
 -- | Density measured on board: right only along this satellite's own path.
 measuredDensity :: Samples -> Atmosphere

@@ -105,7 +105,8 @@ indicesAt s (UtcTime d sec) = Indices
     hour = floor (sec / 3600) :: Int
     day = modifiedJulianDay d
 
--- | Arguments: the paths of SOLFSMY.TXT and DTCFILE.TXT.
+-- | Arguments: the paths of SOLFSMY.TXT and DTCFILE.TXT (described in
+-- 'Predictions.Datasets.solarIndices' and 'Predictions.Datasets.stormTemperature').
 readSolarIndices :: FilePath -> FilePath -> IO SolarIndices
 readSolarIndices solarPath stormPath = do
   -- "YYYY DDD JulianDay F10 F81c S10 S81c M10 M81c Y10 Y81c Ssrc", after
