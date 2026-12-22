@@ -1,6 +1,7 @@
--- The Haskell packages that are built natively: the libraries, and the
--- programs of the predictions. (The viewer and lib/browser only build for the
--- browser; see the Dockerfile.) Only packages that come with GHC are used.
+-- The Haskell packages that are built natively: the libraries, the programs
+-- of the predictions, and checks of the viewer's parts that do not need a
+-- browser. (The viewer itself and lib/browser only build for the browser;
+-- see the Dockerfile.) Only packages that come with GHC are used.
 packages:
     lib/time
     lib/quantity
@@ -9,4 +10,5 @@ packages:
     lib/table
     lib/space
     satellites/predictions/hs
+    satellites/viewer
 tests: True

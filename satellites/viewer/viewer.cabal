@@ -1,0 +1,15 @@
+cabal-version: 3.0
+name:          viewer
+version:       0.1.0
+synopsis:      Native checks of the satellites viewer's pure parts (the viewer
+               itself is built for WebAssembly by the Dockerfile)
+build-type:    Simple
+
+test-suite drawn
+  type:             exitcode-stdio-1.0
+  main-is:          test/Drawn.hs
+  hs-source-dirs:   .
+  other-modules:    Drawn
+  build-depends:    base, lib-geometry, lib-space
+  default-language: GHC2021
+  ghc-options:      -Wall -O2

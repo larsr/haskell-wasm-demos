@@ -78,6 +78,20 @@ while):
 
 Then open <http://localhost:8080/>.
 
+## Checks
+
+- `tests/browser/run.sh IMAGE` serves an image and checks it in a browser
+  (Chromium in Docker): every page and link, and the satellites viewer: that
+  the dots are drawn where SGP4 puts the satellites at each speed of time and
+  in both views, pausing, "now", filters, colours and picking. CI runs it on
+  every push, and publishes only if it passes.
+- `satellites/predictions/hs/build.sh` builds the libraries and runs the
+  tests that need no browser: `lib/time/test`, and
+  `satellites/viewer/test`, which checks how the viewer moves satellites on
+  between computations against SGP4.
+- `satellites/predictions/hs/regress.sh OUT` runs the checks and a sample of
+  the predictions; two runs of the same code must give the same files.
+
 ## How it fits together
 
 - `Dockerfile` installs GHC for WebAssembly, compiles the programs, and puts

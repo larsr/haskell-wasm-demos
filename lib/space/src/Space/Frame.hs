@@ -44,9 +44,10 @@ wgs84 = (6378.137, 1 / 298.257223563)
 data GroundPoint = GroundPoint { latitude, longitude :: !Angle, height :: !Length }
 
 -- | Latitude, longitude and height above the WGS-84 ellipsoid, of an
--- Earth-fixed position in km.
-overGround :: In EarthFixed -> GroundPoint
-overGround (In v) = GroundPoint (radians lat) (radians lon) (kilometres h)
+-- Earth-fixed position whose coordinates are in the unit given (as SGP4
+-- gives km, and the predictions m): overGround (kilometres 1) p.
+overGround :: Length -> In EarthFixed -> GroundPoint
+overGround unit (In v) = GroundPoint (radians lat) (radians lon) (metres (h * inMetres unit))
   where
-    (a, f) = wgs84
-    Place lat lon h = geodetic a f v
+    (aKm, f) = wgs84
+    Place lat lon h = geodetic (aKm * 1000 / inMetres unit) f v

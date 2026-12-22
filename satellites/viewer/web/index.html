@@ -27,7 +27,7 @@
   <div><select id="group"></select> <button id="live" title="Download current data from CelesTrak (at most once per 2 hours)">live data</button></div>
   <div>time: <button data-speed="1" class="on">1×</button><button data-speed="60">60×</button><button data-speed="600">600×</button><button data-speed="0">pause</button><button id="now">now</button></div>
   <div><button id="globe" class="on">globe</button><button id="map">flat map</button> <button id="night" class="on" title="Shade the side of the Earth where it is night">night side</button></div>
-  <div>colour by <select id="colour"><option value="0">orbit</option><option value="1">type of object</option><option value="2">age of elements</option></select></div>
+  <div>colour by <select id="colour" autocomplete="off"><option value="0">orbit</option><option value="1">type of object</option><option value="2">age of elements</option></select></div>
   <details id="keybox" open><summary>key and filters</summary><div id="key"></div></details>
   <div id="error"></div>
   <div id="info">loading…</div>
@@ -75,6 +75,7 @@ if (innerWidth < 700) $('keybox').open = false; // leave room for the Earth on a
 const kindNames = ['payload', 'rocket body', 'debris', 'unknown', 'type not given'];
 const ageNames = ['elements < 3 days old', '3 to 30 days old', 'older: not tracked'];
 const number = (n) => n.toLocaleString('en-US');
+let shownKey = '';
 function key(k) {
   const rows = k.key.filter(([, , n]) => n > 0)
     .map(([name, colour, n]) => `<div><span class="swatch" style="background:${colour}"></span>${name} <span class="n">${number(n)}</span></div>`);
@@ -82,7 +83,12 @@ function key(k) {
     `<div><label><input type="checkbox" data-bit="${bit}"${input.mask & (1 << bit) ? ' checked' : ''}> ${name} <span class="n">${number(n)}</span></label></div>`;
   const kinds = k.kinds.map((n, i) => box(i, kindNames[i], n)).join('');
   const ages = k.ages.map((n, i) => box(5 + i, ageNames[i], n)).join('');
-  $('key').innerHTML = `${rows.join('')}<div class="head">show (${number(k.shown)} shown):</div>${k.kinds[4] === k.kinds.reduce((a, b) => a + b, 0) ? '' : kinds}${ages}`;
+  const html = `${rows.join('')}<div class="head">show (${number(k.shown)} shown):</div>${k.kinds[4] === k.kinds.reduce((a, b) => a + b, 0) ? '' : kinds}${ages}`;
+  // only when something changed: a key built anew between the press and
+  // the release of the mouse button would lose the click
+  if (html === shownKey) return;
+  shownKey = html;
+  $('key').innerHTML = html;
   for (const c of $('key').querySelectorAll('input')) {
     c.onchange = () => { input.mask ^= 1 << Number(c.dataset.bit); };
   }

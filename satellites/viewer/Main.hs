@@ -10,6 +10,7 @@
 -- straight line until its next turn; with thousands of satellites the line
 -- is followed for a few frames at most.
 {-# LANGUAGE BlockArguments #-}
+{-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE RecordWildCards #-}
 
 module Main (main) where
@@ -17,9 +18,10 @@ module Main (main) where
 import Browser.Page (everyFrame, fromJS, jsString, now)
 import Browser.WebGL
 import Catalogue
+import Drawn (movedOn)
 import Control.Monad (forM_, when)
 import Data.IORef (IORef, modifyIORef', newIORef, readIORef, writeIORef)
-import Data.List (intercalate)
+import Data.List (intercalate, sortOn)
 import Data.Word (Word8)
 import Foreign.Marshal.Alloc (mallocBytes)
 import Foreign.Ptr (Ptr)
@@ -31,7 +33,7 @@ import Geometry.Frame (In (..), turn, turnMatrix)
 import Geometry.Matrix
 import Geometry.Vector
 import Prelude hiding (lines)
-import Quantity (inDegrees, inKilometres)
+import Quantity (inDegrees, inKilometres, kilometres)
 import Space.Frame (EarthFixed, GroundPoint (..), Teme, earthTurn, overGround)
 import Space.Sgp4 (Elements, OpsMode (..), fromOmm, sgp4, sgp4init)
 import Space.Sun (towardsSun)
@@ -111,7 +113,8 @@ earthFragment =
   \  colour = vec4(texture(picture, texturePosition).rgb * mix(night, 1.0, day), 1.0);\n\
   \}\n"
 -- Each satellite: position (km) and velocity (km per minute) among the
--- stars (TEME) at a time (minutes); it is moved on to the time "now". On
+-- stars (TEME) at a time (minutes); it is moved on to the time "now" along
+-- its ellipse, as 'movedOn' (in Drawn.hs) does. On
 -- the globe the matrix turns it with the Earth and projects it; on the map
 -- it is turned with the Earth (temeToEarth) and put at its longitude and
 -- latitude. A tint with alpha 0 hides it, and so does a position at the
@@ -125,8 +128,25 @@ satelliteVertex =
   \uniform mat4 temeToScreen; uniform mat4 temeToEarth; uniform float mapView;\n\
   \uniform float now; uniform float size; uniform vec4 highlight;\n\
   \out vec3 pointColour;\n\
+  \vec3 movedOn(vec3 p, vec3 v, float dt) {\n\
+  \  const float mu = 1434962880.0;\n\
+  \  float r = length(p);\n\
+  \  float a = 1.0 / (2.0 / max(r, 1.0) - dot(v, v) / mu);\n\
+  \  if (r < 1.0 || a <= 0.0) return p + v * dt;\n\
+  \  float n = sqrt(mu / (a * a * a));\n\
+  \  float c0 = 1.0 - r / a, s0 = dot(p, v) / sqrt(mu * a);\n\
+  \  float m = n * dt, e = m;\n\
+  \  for (int k = 0; k < 12; k++) {\n\
+  \    float f = e - c0 * sin(e) + s0 * (1.0 - cos(e)) - m;\n\
+  \    float d = 1.0 - c0 * cos(e) + s0 * sin(e);\n\
+  \    e -= clamp(f / d, -1.0, 1.0);\n\
+  \  }\n\
+  \  float h = sin(0.5 * e), e2 = e * e;\n\
+  \  float eMinusSin = abs(e) < 0.2 ? e * e2 * (1.0 / 6.0 - e2 * (1.0 / 120.0 - e2 / 5040.0)) : e - sin(e);\n\
+  \  return (1.0 - a / r * 2.0 * h * h) * p + (dt - eMinusSin / n) * v;\n\
+  \}\n\
   \void main() {\n\
-  \  vec3 p = position + velocity * (now - time);\n\
+  \  vec3 p = movedOn(position, velocity, now - time);\n\
   \  gl_PointSize = size;\n\
   \  pointColour = highlight.a > 0.0 ? highlight.rgb : tint.rgb;\n\
   \  if (tint.a < 0.5 || dot(p, p) < 1.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }\n\
@@ -136,6 +156,8 @@ satelliteVertex =
   \  } else {\n\
   \    gl_Position = temeToScreen * vec4(p, 1.0);\n\
   \  }\n\
+  \  // the highlight a little in front of the dot drawn at the same place\n\
+  \  if (highlight.a > 0.0) gl_Position.z -= 0.001 * gl_Position.w;\n\
   \}\n"
 satelliteFragment =
   "#version 300 es\nprecision mediump float;\n\
@@ -195,12 +217,12 @@ stride = 7
 
 -- | Computes one satellite at an instant into its place in the buffer; the
 -- error flag is 1 if SGP4 could not.
-propagateInto :: Catalogue -> Ptr Float -> Ptr Word8 -> Instant -> Satellite -> IO ()
-propagateInto cat buffer errors t (Satellite i) =
+propagateInto :: Catalogue -> Instant -> Ptr Float -> Ptr Word8 -> Instant -> Satellite -> IO ()
+propagateInto cat start buffer errors t (Satellite i) =
   sgp4 (satrecs cat `unsafeAt` i) (inMinutes (between (epochs cat `unsafeAt` i) t)) failure success
   where
     put k v = pokeElemOff buffer (stride * i + k) (double2Float v)
-    tMinutes = inMinutes (between (base cat) t)
+    tMinutes = inMinutes (between start t)
     failure _ = do
       forM_ [0 .. 5] \k -> put k 0 -- at the centre of the Earth: hidden
       put 6 tMinutes
@@ -220,7 +242,23 @@ propagateInto cat buffer errors t (Satellite i) =
 drawnAt :: Ptr Float -> Double -> Satellite -> IO (In Teme)
 drawnAt buffer tNow (Satellite i) = do
   [x, y, z, vx, vy, vz, t] <- mapM (\k -> realToFrac <$> peekElemOff buffer (stride * i + k)) [0 .. 6]
-  pure (In (V3 x y z ^+^ (tNow - t) *^ V3 vx vy vz))
+  pure (In (movedOn (V3 x y z) (V3 vx vy vz) (tNow - t)))
+
+-- | How far the drawn positions are from SGP4's at an instant, over a
+-- sample of the satellites shown: the middle distance, the one that 99% are
+-- within, the largest (km), and the satellite with the largest.
+drawnError :: Catalogue -> Ptr Float -> Ptr Word8 -> Ptr Float -> Instant -> Double -> IO (Maybe (Double, Double, Double, Int))
+drawnError cat buffer errors colours t tNow = do
+  let n = count cat
+      sample = [ Satellite i | i <- [0, max 1 (n `div` 300) .. n - 1] ]
+  ds <- fmap concat . mapM (\s@(Satellite i) -> do
+          bad <- peekElemOff errors i
+          visible <- (> 0) <$> peekElemOff colours (4 * i + 3)
+          In drawn <- drawnAt buffer tNow s
+          pure [ (norm (drawn ^-^ exact), i) | bad == 0, visible, Just (In exact) <- [positionAt cat t s] ]) $ sample
+  let sorted = sortOn fst ds
+      at q = fst (sorted !! min (length sorted - 1) (floor (q * fromIntegral (length sorted) :: Double)))
+  pure (if null ds then Nothing else Just (at 0.5, at 0.99, fst (last sorted), snd (last sorted)))
 
 -- | Colours (and whether shown, as alpha) of all satellites; counts the
 -- satellites by kind, by freshness and by line of the key.
@@ -396,6 +434,10 @@ data Scene = Scene
   , camera :: !(IORef Camera)
   , clock :: !(IORef Clock)
   , cursor :: !(IORef Int) -- ^ the next satellite to compute
+  , timesFrom :: !(IORef Instant)
+    -- ^ the times in the buffer are minutes since this instant, which is
+    -- moved along with the clock: a Float has 24 bits, so minutes since
+    -- the start of a long run would lose seconds
   , selected :: !(IORef (Maybe (Satellite, String)))
   , lineCache :: !(IORef Lines)
   , stats :: !(IORef Stats)
@@ -460,7 +502,7 @@ main = do
           }
   buffer <- mallocBytes (max 1 n * stride * 4) :: IO (Ptr Float)
   errors <- mallocBytes (max 1 n) :: IO (Ptr Word8)
-  forM_ (satellites cat) (propagateInto cat buffer errors startTime)
+  forM_ (satellites cat) (propagateInto cat (base cat) buffer errors startTime)
   initMs <- subtract started <$> now
 
   colours <- mallocBytes (max 1 n * 4 * 4) :: IO (Ptr Float)
@@ -478,9 +520,10 @@ main = do
   bufferData gl colourBuffer colours (n * 4 * 4)
   attribute gl colourBuffer 3 4 16 0
 
-  -- Orbit and ground track of the selected satellite (the track on the map
-  -- as separate pieces of line: two points each)
-  linePoints <- mallocBytes (2 * 257 * 3 * 4) :: IO (Ptr Float)
+  -- Orbit and ground track of the selected satellite: room for the orbit
+  -- (257 points) or the track on the map (256 separate pieces of line, of
+  -- at most 4 points each, see mapPieces)
+  linePoints <- mallocBytes (4 * 257 * 3 * 4) :: IO (Ptr Float)
   orbitArray <- newVertexArray gl
   bindVertexArray gl orbitArray
   orbitBuffer <- newBuffer gl
@@ -495,6 +538,7 @@ main = do
   camera <- newIORef (Camera 0.3 0.5 26000 0 0 1)
   clock <- newIORef (Clock startTime (unixMs start) 1)
   cursor <- newIORef 0
+  timesFrom <- newIORef (base cat)
   selected <- newIORef Nothing
   lineCache <- newIORef (Lines (-1) startTime Globe 0 0 0)
   stats <- newIORef (Stats 0 0 0 0 0 0)
@@ -528,17 +572,32 @@ frame Scene {..} frameMs = do
   t <- (`clockTime` unixMs) <$> readIORef clock
   let n = count cat
       toEarth = earthTurn t
-      tNow = inMinutes (between (base cat) t)
 
-  -- Positions, in turns, for at most budgetMs milliseconds.
+  -- Keep the times in the buffer small: when the clock is more than an
+  -- hour from the instant they count from, count from a whole number of
+  -- minutes nearer.
+  from <- readIORef timesFrom
+  let shift = fromIntegral (truncate (inMinutes (between from t)) :: Int) :: Double
+  when (abs shift >= 60) do
+    forM_ [0 .. n - 1] \i -> do
+      old <- peekElemOff buffer (stride * i + 6)
+      pokeElemOff buffer (stride * i + 6) (double2Float (realToFrac old - shift))
+    writeIORef timesFrom (later (minutes shift) from)
+  start <- readIORef timesFrom
+  let tNow = inMinutes (between start t)
+
+  -- Positions, in turns, for at most budgetMs milliseconds; all of them
+  -- after a jump of the clock ("now"), as moving the old ones on over hours
+  -- would put them far from their orbits.
   started <- now
   first <- readIORef cursor
-  let go k
+  let budget = if resetNow > 0 then 1 / 0 else budgetMs
+      go k
         | k >= n = pure k
         | otherwise = do
-            propagateInto cat buffer errors t (Satellite ((first + k) `mod` n))
+            propagateInto cat start buffer errors t (Satellite ((first + k) `mod` n))
             if k `mod` 64 == 63
-              then do t' <- now; if t' - started >= budgetMs then pure (k + 1) else go (k + 1)
+              then do t' <- now; if t' - started >= budget then pure (k + 1) else go (k + 1)
               else go (k + 1)
   done <- go 0
   writeIORef cursor ((first + done) `mod` max 1 n)
@@ -553,6 +612,12 @@ frame Scene {..} frameMs = do
     counts <- paint cat colours by (filterFromMask (round showMask)) t
     bufferData gl colourBuffer colours (n * 4 * 4)
     writeIORef painted (colourCode, showMask, counts)
+    -- a satellite the filters now hide is no longer selected
+    readIORef selected >>= \case
+      Just (Satellite i, _) -> do
+        alpha <- peekElemOff colours (4 * i + 3)
+        when (alpha < 0.5) (writeIORef selected Nothing)
+      Nothing -> pure ()
     showKey (jsString (keyJson by counts))
 
   cam <- readIORef camera
@@ -652,7 +717,9 @@ frame Scene {..} frameMs = do
     then do
       errorCount <- sum . map fromIntegral <$> mapM (peekElemOff errors) [0 .. n - 1]
       (_, _, counts) <- readIORef painted
-      writeIORef shown (summary n (shownCount counts) errorCount source initMs s')
+      off <- drawnError cat buffer errors colours t tNow
+      offText <- traverse (\(middle, most, largest, worst) -> (,,,) middle most largest <$> satelliteName (Satellite worst)) off
+      writeIORef shown (summary n (shownCount counts) errorCount source initMs offText s')
       writeIORef stats (Stats 0 0 0 0 0 frameMs)
     else writeIORef stats s'
   text <- readIORef shown
@@ -662,7 +729,21 @@ frame Scene {..} frameMs = do
 -- points (two points each), leaving out the pieces that would cross the
 -- whole map where the track goes over longitude 180°.
 mapPieces :: [(Double, Double)] -> [V3]
-mapPieces ps = concat [ [V3 a b (-0.4), V3 c d (-0.4)] | ((a, b), (c, d)) <- zip ps (drop 1 ps), abs (c - a) < pi ]
+mapPieces ps = concat (zipWith piece ps (drop 1 ps))
+  where
+    at lon lat = V3 lon lat (-0.4)
+    piece (a, b) (c, d)
+      -- over longitude 180°: two pieces, each to its edge of the map, with
+      -- the latitude where the track crosses it
+      | abs (c - a) > pi =
+          let c' = if c < a then c + 2 * pi else c - 2 * pi
+              edge = if c' > a then pi else -pi
+              crossing = b + (d - b) * (edge - a) / (c' - a)
+           in [at a b, at edge crossing, at (-edge) crossing, at c d]
+      -- near a pole the longitude can change by much between two points;
+      -- such a piece would be a stripe across the map, so it is left out
+      | abs (c - a) > pi / 2 = []
+      | otherwise = [at a b, at c d]
 
 writeV3s :: Ptr Float -> [V3] -> IO Int
 writeV3s ptr vs = do
@@ -673,8 +754,8 @@ writeV3s ptr vs = do
   pure (length vs)
 
 -- | The lines about all satellites and the timings.
-summary :: Int -> Int -> Int -> String -> Double -> Stats -> String
-summary n shownN errorCount source initMs Stats {..} =
+summary :: Int -> Int -> Int -> String -> Double -> Maybe (Double, Double, Double, String) -> Stats -> String
+summary n shownN errorCount source initMs off Stats {..} =
   unlines
     [ show n ++ " objects, " ++ show shownN ++ " shown (" ++ show errorCount ++ " cannot be computed now)"
     , "data: " ++ source
@@ -682,6 +763,11 @@ summary n shownN errorCount source initMs Stats {..} =
     , "positions: " ++ fixed 0 perFrame ++ " per frame in " ++ fixed 2 (sumCompute / f) ++ " ms"
         ++ (if perFrame < fromIntegral n then " (all in " ++ fixed 1 (fromIntegral n / perFrame) ++ " frames)" else "")
     , "all Haskell work " ++ fixed 2 (sumAll / f) ++ " ms per frame"
+    , case off of
+        Just (offMiddle, off99, offMax, worstName) ->
+          "drawn positions off from SGP4 by " ++ fixed 1 offMiddle ++ " km (middle), " ++ fixed 1 off99 ++ " km (99%), "
+            ++ fixed 0 offMax ++ " km (largest, " ++ worstName ++ ")"
+        Nothing -> "drawn positions: none shown to compare with SGP4"
     , "loading: " ++ fixed 0 initMs ++ " ms"
     ]
   where
@@ -700,7 +786,7 @@ describe name kind age period linesMs (Just p) =
   , "  orbit and track: 2 × 257 points in " ++ fixed 2 linesMs ++ " ms"
   ]
   where
-    place = overGround p
+    place = overGround (kilometres 1) p
 
 -- | "5.2 hours", "3.1 days", "12 years".
 ageText :: Duration -> String
