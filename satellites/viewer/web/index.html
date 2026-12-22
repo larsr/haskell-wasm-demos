@@ -10,7 +10,14 @@
   #panel { position: fixed; left: .4em; top: .3em; font: 13px monospace; color: #ccc; background: rgba(0, 0, 0, .55); padding: .2em .3em; border-radius: 4px; }
   #panel select, #panel button { font: inherit; background: #222; color: #ddd; border: 1px solid #555; border-radius: 3px; }
   #panel button.on { background: #456; }
-  #info { white-space: pre; pointer-events: none; margin-top: .4em; }
+  #info { pointer-events: none; margin-top: .5em; display: grid; grid-template-columns: auto auto; column-gap: 1em; justify-content: start; }
+  #info > .wide { grid-column: 1 / -1; white-space: pre; }
+  #info .k { color: #999; }
+  #info .v { white-space: pre; }
+  #info .time { color: #eee; font-size: 15px; }
+  #info .h { color: #fff; margin-top: .5em; }
+  #info .small { color: #888; font-size: 11px; }
+  #info .h.small { margin-top: .6em; text-transform: uppercase; letter-spacing: .08em; }
   #key { margin-top: .3em; }
   #key div { white-space: nowrap; }
   #key label { cursor: pointer; }
@@ -125,6 +132,7 @@ window.satellitePage = {
     records.forEach((o, i) => { codes[i] = kindCode(o); });
   },
   key,
+  info,
   name: (i) => `${records[i].OBJECT_NAME} (${records[i].NORAD_CAT_ID})`,
   source: () => dataInfo,
   poll(a) {
@@ -136,6 +144,29 @@ window.satellitePage = {
     input.dx = input.dy = input.wheel = input.now = 0; input.clickX = input.clickY = -1;
   },
 };
+
+// The panel's text from Main.hs: one line each, "label<tab>value" for a row
+// whose labels line up, "# name" and "## name" for headings; lines after
+// "## " are details, shown smaller. The text itself is kept in
+// data-text (the browser checks read it).
+const esc = (s) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+let infoText = null;
+function info(text, unixMs) {
+  const time = new Date(unixMs).toISOString().slice(0, 19).replace('T', ' ') + ' UTC';
+  const full = time + '\n' + text;
+  if (full === infoText) return;
+  infoText = full;
+  const box = $('info');
+  box.dataset.text = full;
+  let small = '';
+  box.innerHTML = `<div class="wide time">${time}</div>` + text.split('\n').filter((l) => l).map((l) => {
+    if (l.startsWith('## ')) { small = ' small'; return `<div class="wide h small">${esc(l.slice(3))}</div>`; }
+    if (l.startsWith('# ')) return `<div class="wide h">${esc(l.slice(2))}</div>`;
+    const [k, v] = l.split('\t');
+    return v === undefined ? `<div class="wide${small}">${esc(k)}</div>`
+      : `<div class="k${small}">${esc(k)}</div><div class="v${small}">${esc(v)}</div>`;
+  }).join('');
+}
 
 // Dragging turns the globe; a press without moving is a click; two fingers
 // apart or together zoom (sent as wheel turns: 100 per factor e^0.1).

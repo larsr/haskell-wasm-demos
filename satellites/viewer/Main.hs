@@ -76,11 +76,9 @@ foreign import javascript unsafe "window.satellitePage.source()" dataSourceJS ::
 foreign import javascript unsafe "window.satellitePage.poll(new Float64Array(__exports.memory.buffer, $1, 16))"
   pollInput :: Ptr Double -> IO ()
 
--- | Shows a text, with @TIME@ replaced by the given time (milliseconds
--- since 1970) as UTC.
-foreign import javascript unsafe
-  "document.getElementById('info').textContent = \
-  \$1.replace('@TIME@', new Date($2).toISOString().slice(0, 19).replace('T', ' ') + ' UTC')"
+-- | Shows the panel's text (see 'summary' for its form) and the time
+-- (milliseconds since 1970).
+foreign import javascript unsafe "window.satellitePage.info($1, $2)"
   showInfo :: JSVal -> Double -> IO ()
 
 -- | Shows the key to the colours and the counts (as JSON, see 'keyJson').
@@ -442,7 +440,7 @@ data Scene = Scene
   , lineCache :: !(IORef Lines)
   , stats :: !(IORef Stats)
   , painted :: !(IORef (Double, Double, Counts)) -- ^ colour code and mask last painted with
-  , shown :: !(IORef String)
+  , shown :: !(IORef ([String], [String]))
   }
 
 foreign export javascript "main"
@@ -543,7 +541,7 @@ main = do
   lineCache <- newIORef (Lines (-1) startTime Globe 0 0 0)
   stats <- newIORef (Stats 0 0 0 0 0 0)
   painted <- newIORef (colourCode start, showMask start, counts)
-  shown <- newIORef ""
+  shown <- newIORef ([], [])
   everyFrame (frame Scene {..})
 
 -- | The elements of satellite i, from the numbers the page wrote, and the
@@ -668,7 +666,7 @@ frame Scene {..} frameMs = do
 
   sel <- readIORef selected
   selInfo <- case sel of
-    Nothing -> pure ["click a satellite to see its orbit"]
+    Nothing -> pure (["click a satellite to see its orbit"], [])
     Just (sat@(Satellite i), name) -> do
       uniform1 gl uSize (7 * pixelRatio)
       uniform4 gl uHighlight 1 1 1 1
@@ -699,8 +697,9 @@ frame Scene {..} frameMs = do
       uniform4 gl uLineColour 1 0.55 0.25 1
       bindVertexArray gl trackArray
       drawArrays gl (if view == FlatMap then lines else lineStrip) 0 trackCount
-      pure (describe name (kinds cat `unsafeAt` i) (between (epochs cat `unsafeAt` i) t) period linesMs
-              (turn toEarth <$> positionAt cat t sat))
+      pure ( describe name (kinds cat `unsafeAt` i) (between (epochs cat `unsafeAt` i) t) period
+               (turn toEarth <$> positionAt cat t sat)
+           , ["orbit and track\t2 × 257 points in " ++ fixed 2 linesMs ++ " ms"] )
   finished <- now
 
   -- Averages over 30 frames.
@@ -722,8 +721,10 @@ frame Scene {..} frameMs = do
       writeIORef shown (summary n (shownCount counts) errorCount source initMs offText s')
       writeIORef stats (Stats 0 0 0 0 0 frameMs)
     else writeIORef stats s'
-  text <- readIORef shown
-  showInfo (jsString ("@TIME@\n" ++ text ++ unlines selInfo)) (toUnixMilliseconds t)
+  (overview, performance) <- readIORef shown
+  let (pickedRows, pickedPerformance) = selInfo
+  showInfo (jsString (unlines (overview ++ pickedRows ++ ["## performance"] ++ performance ++ pickedPerformance)))
+    (toUnixMilliseconds t)
 
 -- | The ground track on the map, as pieces of line between neighbouring
 -- points (two points each), leaving out the pieces that would cross the
@@ -754,39 +755,51 @@ writeV3s ptr vs = do
   pure (length vs)
 
 -- | The lines about all satellites and the timings.
-summary :: Int -> Int -> Int -> String -> Double -> Maybe (Double, Double, Double, String) -> Stats -> String
+summary :: Int -> Int -> Int -> String -> Double -> Maybe (Double, Double, Double, String) -> Stats -> ([String], [String])
 summary n shownN errorCount source initMs off Stats {..} =
-  unlines
-    [ show n ++ " objects, " ++ show shownN ++ " shown (" ++ show errorCount ++ " cannot be computed now)"
-    , "data: " ++ source
-    , "frame interval " ++ fixed 1 (sumInterval / f) ++ " ms"
-    , "positions: " ++ fixed 0 perFrame ++ " per frame in " ++ fixed 2 (sumCompute / f) ++ " ms"
+  ( [ grouped n ++ " objects · " ++ grouped shownN ++ " shown · " ++ grouped errorCount ++ " cannot be computed now"
+    , "data\t" ++ source
+    ]
+  , [ "frame interval\t" ++ fixed 1 (sumInterval / f) ++ " ms"
+    , "positions\t" ++ fixed 0 perFrame ++ " per frame in " ++ fixed 2 (sumCompute / f) ++ " ms"
         ++ (if perFrame < fromIntegral n then " (all in " ++ fixed 1 (fromIntegral n / perFrame) ++ " frames)" else "")
-    , "all Haskell work " ++ fixed 2 (sumAll / f) ++ " ms per frame"
+    , "Haskell work\t" ++ fixed 2 (sumAll / f) ++ " ms per frame"
     , case off of
         Just (offMiddle, off99, offMax, worstName) ->
-          "drawn positions off from SGP4 by " ++ fixed 1 offMiddle ++ " km (middle), " ++ fixed 1 off99 ++ " km (99%), "
+          "drawn vs SGP4\t" ++ fixed 1 offMiddle ++ " km (middle), " ++ fixed 1 off99 ++ " km (99%), "
             ++ fixed 0 offMax ++ " km (largest, " ++ worstName ++ ")"
-        Nothing -> "drawn positions: none shown to compare with SGP4"
-    , "loading: " ++ fixed 0 initMs ++ " ms"
+        Nothing -> "drawn vs SGP4\tno dots shown to compare"
+    , "loading\t" ++ fixed 0 initMs ++ " ms"
     ]
+  )
   where
     f = fromIntegral frames :: Double
     perFrame = fromIntegral sumDone / f
 
 -- | The lines about the selected satellite: its name, kind, how old its
 -- elements are, and where it is.
-describe :: String -> Kind -> Duration -> Duration -> Double -> Maybe (In EarthFixed) -> [String]
-describe name kind age _ _ Nothing = [name, "  " ++ kindName kind ++ ", elements " ++ ageText age ++ " old", "  cannot be computed at this time"]
-describe name kind age period linesMs (Just p) =
-  [ name
-  , "  " ++ kindName kind ++ ", elements " ++ ageText age ++ " old"
-  , "  height " ++ fixed 0 (inKilometres (height place)) ++ " km, period " ++ fixed 1 (inMinutes period) ++ " min"
-  , "  latitude " ++ fixed 2 (inDegrees (latitude place)) ++ "°, longitude " ++ fixed 2 (inDegrees (longitude place)) ++ "°"
-  , "  orbit and track: 2 × 257 points in " ++ fixed 2 linesMs ++ " ms"
+describe :: String -> Kind -> Duration -> Duration -> Maybe (In EarthFixed) -> [String]
+describe name kind age period p =
+  [ "# " ++ name
+  , "kind\t" ++ kindName kind
+  , "elements\t" ++ ageText age ++ " old"
   ]
-  where
-    place = overGround (kilometres 1) p
+    ++ case p of
+      Nothing -> ["cannot be computed at this time"]
+      Just q ->
+        let place = overGround (kilometres 1) q
+         in [ "height\t" ++ grouped (round (inKilometres (height place))) ++ " km"
+            , "period\t" ++ fixed 1 (inMinutes period) ++ " min"
+            , "latitude\t" ++ fixed 2 (inDegrees (latitude place)) ++ "°"
+            , "longitude\t" ++ fixed 2 (inDegrees (longitude place)) ++ "°"
+            ]
+
+-- | A whole number with commas between thousands: "35,692".
+grouped :: Int -> String
+grouped k
+  | k < 0 = '-' : grouped (negate k)
+  | k < 1000 = show k
+  | otherwise = grouped (k `div` 1000) ++ "," ++ drop 1 (show (1000 + k `mod` 1000))
 
 -- | "5.2 hours", "3.1 days", "12 years".
 ageText :: Duration -> String

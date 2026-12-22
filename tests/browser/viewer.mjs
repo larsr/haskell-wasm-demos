@@ -18,14 +18,16 @@ const errors = [];
 page.on('pageerror', e => errors.push(e.message));
 page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
 
-const panel = async () => (await page.textContent('#info')).split('\n');
+// The panel's lines, as Main.hs wrote them (rows are "label<tab>value"; the
+// tab is read as a space).
+const panel = async () => ((await page.$eval('#info', (e) => e.dataset.text || '')).replace(/\t/g, ' ')).split('\n');
 const line = async (start) => (await panel()).find(l => l.startsWith(start)) || '';
 const wait = (ms) => page.waitForTimeout(ms);
 const number = (s) => Number(s.replace(/,/g, ''));
 
 // How far the dots are drawn from SGP4: middle and 99%, in km.
 async function drawnError() {
-  const l = await line('drawn positions');
+  const l = await line('drawn vs SGP4');
   const m = /([\d.]+) km \(middle\), ([\d.]+) km \(99%\)/.exec(l);
   return m ? { middle: Number(m[1]), most: Number(m[2]), text: l } : { middle: Infinity, most: Infinity, text: l };
 }
@@ -33,7 +35,7 @@ async function drawnError() {
 // Counts on the panel: objects, shown, cannot be computed.
 async function counts() {
   const c = (await panel())[1];
-  const m = /([\d,]+) objects, ([\d,]+) shown \(([\d,]+) cannot/.exec(c) || [];
+  const m = /([\d,]+) objects · ([\d,]+) shown · ([\d,]+) cannot/.exec(c) || [];
   return { objects: number(m[1] || 'NaN'), shown: number(m[2] || 'NaN'), failed: number(m[3] || 'NaN'), text: c };
 }
 
@@ -105,18 +107,16 @@ let picked = null;
 for (const [x, y] of [[600, 400], [650, 420], [560, 380], [700, 460], [500, 300], [640, 330]]) {
   await page.mouse.click(x, y); await wait(1500);
   const p = await panel();
-  const h = p.find(l => /height .* km, period .* min/.test(l));
-  if (h) { picked = p; break; }
+  if (p.some(l => /^height [\d,]+ km/.test(l))) { picked = p; break; }
 }
 check(picked !== null, 'a satellite can be picked');
 if (picked) {
-  const h = picked.find(l => /height/.test(l));
-  const [, height, period] = /height (-?[\d.]+) km, period ([\d.]+) min/.exec(h);
-  check(Number(height) > 100 && Number(height) < 400000, `picked: plausible height (${h.trim()})`);
-  check(Number(period) > 80 && Number(period) < 20000, `picked: plausible period (${h.trim()})`);
-  const ll = picked.find(l => /latitude/.test(l)) || '';
-  const m = /latitude (-?[\d.]+)°, longitude (-?[\d.]+)°/.exec(ll);
-  check(m && Math.abs(Number(m[1])) <= 90 && Math.abs(Number(m[2])) <= 180, `picked: latitude and longitude in range (${ll.trim()})`);
+  const row = (label) => picked.find(l => l.startsWith(label + ' ')) || '';
+  const height = number(row('height').split(' ')[1]), period = Number(row('period').split(' ')[1]);
+  check(height > 100 && height < 400000, `picked: plausible height (${row('height')})`);
+  check(period > 80 && period < 20000, `picked: plausible period (${row('period')})`);
+  const lat = Number(row('latitude').split(' ')[1].replace('°', '')), lon = Number(row('longitude').split(' ')[1].replace('°', ''));
+  check(Math.abs(lat) <= 90 && Math.abs(lon) <= 180, `picked: latitude and longitude in range (${row('latitude')}, ${row('longitude')})`);
 }
 
 // Another group, on the map
