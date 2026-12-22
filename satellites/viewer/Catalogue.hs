@@ -7,7 +7,7 @@ module Catalogue
   , Freshness (..), freshness, freshnessName
   , ColourBy (..), colourByFromCode, Colour, colourOf, colourKey
   , Filter, filterFromMask, isShown
-  , positionAt, trajectory, periodOf
+  , computed, positionAt, trajectory, periodOf
   ) where
 
 import GHC.Arr (Array, unsafeAt)
@@ -147,10 +147,23 @@ isShown :: Filter -> Catalogue -> Instant -> Satellite -> Bool
 isShown (Filter ks fs) c t s@(Satellite i) = (kinds c `unsafeAt` i) `elem` ks && freshness c t s `elem` fs
 
 -- | Where a satellite is at an instant, if SGP4 can say (km).
+-- | SGP4 for one satellite at an instant: its position (km) and velocity
+-- (km/s) among the stars, or the failure if there is none. A position that
+-- is not a number, or more than a million km away, counts as a failure too:
+-- long after an orbit has decayed, SGP4 can give positions again that grow
+-- without bound (one object, with elements two years old, came out 10^12 km
+-- away), and SGP4 does not hold that far from the Earth anyway.
+computed :: Catalogue -> Instant -> Satellite -> r -> (Double -> Double -> Double -> Double -> Double -> Double -> r) -> r
+computed c t (Satellite i) failure success =
+  sgp4 (satrecs c `unsafeAt` i) (inMinutes (between (epochs c `unsafeAt` i) t)) (const failure) checked
+  where
+    checked x y z vx vy vz
+      | r2 < 1e12 = success x y z vx vy vz -- also false when one is NaN
+      | otherwise = failure
+      where r2 = x * x + y * y + z * z
+
 positionAt :: Catalogue -> Instant -> Satellite -> Maybe (In Teme)
-positionAt c t (Satellite i) =
-  sgp4 (satrecs c `unsafeAt` i) (inMinutes (between (epochs c `unsafeAt` i) t))
-    (const Nothing) (\x y z _ _ _ -> Just (In (V3 x y z)))
+positionAt c t s = computed c t s Nothing (\x y z _ _ _ -> Just (In (V3 x y z)))
 
 -- | The orbit and the ground track over one revolution from an instant. The
 -- orbit is among the stars (the graphics turn it with the Earth); each

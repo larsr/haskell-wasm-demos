@@ -35,7 +35,7 @@ import Geometry.Vector
 import Prelude hiding (lines)
 import Quantity (inDegrees, inKilometres, kilometres)
 import Space.Frame (EarthFixed, GroundPoint (..), Teme, earthTurn, overGround)
-import Space.Sgp4 (Elements, OpsMode (..), fromOmm, sgp4, sgp4init)
+import Space.Sgp4 (Elements, OpsMode (..), fromOmm, sgp4init)
 import Space.Sun (towardsSun)
 import Time
 
@@ -219,11 +219,11 @@ stride = 7
 -- error flag is 1 if SGP4 could not.
 propagateInto :: Catalogue -> Instant -> Ptr Float -> Ptr Word8 -> Instant -> Satellite -> IO ()
 propagateInto cat start buffer errors t (Satellite i) =
-  sgp4 (satrecs cat `unsafeAt` i) (inMinutes (between (epochs cat `unsafeAt` i) t)) failure success
+  computed cat t (Satellite i) failure success
   where
     put k v = pokeElemOff buffer (stride * i + k) (double2Float v)
     tMinutes = inMinutes (between start t)
-    failure _ = do
+    failure = do
       forM_ [0 .. 5] \k -> put k 0 -- at the centre of the Earth: hidden
       put 6 tMinutes
       pokeElemOff errors i 1
@@ -601,7 +601,7 @@ frame Scene {..} frameMs = do
               else go (k + 1)
   done <- go 0
   writeIORef cursor ((first + done) `mod` max 1 n)
-  computed <- now
+  positionsDone <- now
 
   -- Colours, again when the choice changed and every 30 frames (as the
   -- elements age).
@@ -708,7 +708,7 @@ frame Scene {..} frameMs = do
         Stats
           { frames = frames s + 1
           , sumInterval = sumInterval s + frameMs - lastFrameMs s
-          , sumCompute = sumCompute s + computed - started
+          , sumCompute = sumCompute s + positionsDone - started
           , sumDone = sumDone s + done
           , sumAll = sumAll s + finished - started
           , lastFrameMs = frameMs

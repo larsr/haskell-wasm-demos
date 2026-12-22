@@ -13,3 +13,12 @@ test-suite drawn
   build-depends:    base, lib-geometry, lib-space
   default-language: GHC2021
   ghc-options:      -Wall -O2
+
+test-suite catalogue
+  type:             exitcode-stdio-1.0
+  main-is:          test/Catalogue.hs
+  hs-source-dirs:   .
+  other-modules:    Catalogue
+  build-depends:    base, lib-geometry, lib-space, lib-time
+  default-language: GHC2021
+  ghc-options:      -Wall -O2
