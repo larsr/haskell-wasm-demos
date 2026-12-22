@@ -50,7 +50,9 @@
       <div class="filter"><span class="flabel">Manoeuvres</span>
         <span class="seg" id="man"></span></div>
       <div class="filter"><span class="flabel">Scale</span>
-        <span class="seg" id="scale"></span></div>
+        <span class="seg" id="scale"></span>
+        <label class="tick" id="yfixwrap"><input type="checkbox" id="yfix"> Freeze the y axis</label>
+        <span class="hint" id="yfixnote"></span></div>
       <div class="filter" id="maprunwrap"><span class="flabel">Map shows</span>
         <select id="maprun"></select></div>
       <div class="filter" id="mapfixwrap"><span class="flabel">Map colours</span>
@@ -75,7 +77,7 @@
     Institute of Geodesy, TU Graz (GROOPS). Space weather: CelesTrak (Kp, ap from GFZ Potsdam;
     F10.7 from Penticton), JB2008 indices from Space Environment Technologies, forecasts from the
     joint USAF/NOAA Report and Forecast of Solar and Geophysical Activity. Propagation and fitting:
-    Orekit. Earth image: NASA. Charts: Plotly.</p>
+    Orekit. Published orbit elements: data from USSPACECOM, www.space-track.org. Earth image: NASA. Charts: Plotly.</p>
 </footer>
 <script src="lib/plotly.min.js"></script>
 <script src="app.js"></script>

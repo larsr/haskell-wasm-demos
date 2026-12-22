@@ -161,6 +161,7 @@ function buildControls() {
   seg($("mapfix"), { auto: "Rescale to each map", fixed: "Fixed: largest range over all lead times and chosen methods" }, "mapfix");
   $("maprun").onchange = () => { S.maprun = $("maprun").value; changed(); };
   $("lead").oninput = () => { S.lead = +$("lead").value; showLead(); changedSoon(); };
+  $("yfix").onchange = () => freezeY($("yfix").checked);
 }
 
 function chips(el, items, key) {
@@ -199,6 +200,9 @@ function syncControls() {
   for (const id of S.runs) mr.add(new Option(M.runs.find((r) => r.id === id).label, id));
   if (!S.runs.includes(S.maprun)) S.maprun = S.runs[0];
   if (S.maprun) mr.value = S.maprun;
+  $("yfix").checked = !!S.yfix;
+  $("yfixwrap").style.display = S.x === "lonlat" ? "none" : "";
+  $("yfixnote").style.display = S.x === "lonlat" ? "none" : "";
   for (const k of ["cond", "man", "scale", "mapfix"])
     for (const b of $(k).children) b.classList.toggle("on", b.dataset.v === S[k]);
   $("lead").value = S.lead;
@@ -220,7 +224,7 @@ function applyQuestion(q) {
   const s = q.set;
   S = { q: q.id, stat: s.stat, comp: s.comp, x: s.x, group: s.group, rel: s.rel,
     runs: s.runs.slice(), sats: s.sats === "all" ? M.sats.map((x) => x.id) : s.sats.slice(),
-    cond: s.cond, man: s.man, scale: s.scale, lead: s.lead ?? 72, mapfix: s.mapfix ?? "auto", maprun: s.runs[0] };
+    cond: s.cond, man: s.man, scale: s.scale, lead: s.lead ?? 72, mapfix: s.mapfix ?? "auto", maprun: s.runs[0], yfix: S.yfix ?? null };
   $("explain").textContent = q.text;
   changed(true);
 }
@@ -392,15 +396,23 @@ function draw() {
   if (S.x === "cutoff" || S.x === "valid") shapes.push(...stormShapes());
   if (S.rel) shapes.push({ type: "line", xref: "paper", x0: 0, x1: 1, y0: 1, y1: 1, line: { color: "#888", dash: "dash", width: 1 } });
   if (S.comp === "alongs") shapes.push({ type: "line", xref: "paper", x0: 0, x1: 1, y0: 0, y1: 0, line: { color: "#888", width: 1 } });
+  // A frozen y axis keeps its range, as long as the kind of scale is the same.
+  const yType = S.scale === "log" && S.comp !== "alongs" ? "log" : "linear";
+  const frozen = S.yfix && S.yfix.type === yType ? S.yfix.range : null;
+  $("yfixnote").textContent = !S.yfix ? "" : frozen ? `at ${rangeText(S.yfix)}` :
+    `at ${rangeText(S.yfix)} on a ${S.yfix.type} scale; not used on a ${yType} scale`;
   const layout = {
-    margin: { l: 70, r: 20, t: 20, b: 50 }, hovermode: "closest",
+    // the same margins as the space-weather chart, so that dates line up
+    margin: { l: 70, r: 50, t: 20, b: 50 }, hovermode: "closest",
     xaxis: { title: xTitle, type: categorical ? "category" : xType,
+      ...(xType === "date" ? { range: dateRange.slice() } : {}),
       ...(S.x === "lead" ? { tickvals: [0, 24, 48, 72, 96, 120, 144, 168], ticktext: ["0", "1 d", "2 d", "3 d", "4 d", "5 d", "6 d", "7 d"] } : {}) },
-    yaxis: { title: yTitle(), type: S.scale === "log" && S.comp !== "alongs" ? "log" : "linear", exponentformat: "none" },
+    yaxis: { title: yTitle(), type: yType, exponentformat: "none", ...(frozen ? { range: frozen.slice(), autorange: false } : {}) },
     legend: { orientation: "h", y: -0.18 }, shapes, barmode: "group",
     paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "#fff",
   };
   Plotly.react("chart", traces, layout, { responsive: true, displaylogo: false });
+  linkDates();
   $("charthint").textContent = traces.length ? hintFor() : "No data for this choice (are any predictions and satellites selected?).";
 }
 
@@ -520,7 +532,45 @@ function fmtRange(r, useLog) {
   return `${f(r[0])} to ${f(r[1])}`;
 }
 
+// Dates: the chart above and the space-weather chart show the same days, at
+// the same place across the page, and zooming one zooms the other.
+let dateRange = null, linking = false, linked = false;
+function fullDateRange() {
+  const d = M.spaceweather.days, last = new Date(Date.parse(d[d.length - 1]) + DAY * 1000);
+  return [d[0], last.toISOString().slice(0, 10)];
+}
+function onRelayout(from, to) {
+  return (e) => {
+    if (linking || !e) return;
+    let r = null;
+    if (e["xaxis.range[0]"] !== undefined) r = [e["xaxis.range[0]"], e["xaxis.range[1]"]];
+    else if (Array.isArray(e["xaxis.range"])) r = e["xaxis.range"];
+    else if (e["xaxis.autorange"]) r = fullDateRange();
+    if (!r) return;
+    dateRange = r.slice();
+    if (to === "chart" && !["cutoff", "valid"].includes(S.x)) return;
+    linking = true;
+    Plotly.relayout(to, { "xaxis.range": r.slice(), "xaxis.autorange": false }).finally(() => { linking = false; });
+  };
+}
+function linkDates() {
+  if (linked || !$("chart").on || !$("sw").on) return;
+  $("chart").on("plotly_relayout", (e) => { if (["cutoff", "valid"].includes(S.x)) onRelayout("chart", "sw")(e); });
+  $("sw").on("plotly_relayout", onRelayout("sw", "chart"));
+  linked = true;
+}
+function rangeText(f) {
+  const v = f.type === "log" ? f.range.map((x) => 10 ** x) : f.range;
+  return v.map((x) => Number(x.toPrecision(2))).join(" to ");
+}
+function freezeY(on) {
+  const ax = $("chart")._fullLayout?.yaxis;
+  S.yfix = on && ax ? { type: ax.type, range: ax.range.slice() } : null;
+  changed(true);
+}
+
 function drawSpaceWeather() {
+  if (!dateRange) dateRange = fullDateRange();
   const sw = M.spaceweather, xs = [], kp = [], col = [];
   sw.days.forEach((d, n) => sw.kp[n].forEach((v, h) => {
     xs.push(`${d} ${String(h * 3 + 1).padStart(2, "0")}:30`); kp.push(v);
@@ -531,8 +581,8 @@ function drawSpaceWeather() {
     { x: sw.days.map((d) => d + " 12:00"), y: sw.f107, yaxis: "y2", mode: "lines", name: "F10.7",
       line: { color: "#555", width: 1.5 }, hovertemplate: "F10.7 %{y}<extra>%{x}</extra>" },
   ], {
-    margin: { l: 50, r: 50, t: 10, b: 30 }, bargap: 0, showlegend: false,
-    xaxis: { type: "date" }, yaxis: { title: "Kp", range: [0, 9] },
+    margin: { l: 70, r: 50, t: 10, b: 30 }, bargap: 0, showlegend: false,
+    xaxis: { type: "date", range: dateRange.slice() }, yaxis: { title: "Kp", range: [0, 9] },
     yaxis2: { title: "F10.7", overlaying: "y", side: "right", showgrid: false },
     paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "#fff",
   }, { responsive: true, displaylogo: false });
