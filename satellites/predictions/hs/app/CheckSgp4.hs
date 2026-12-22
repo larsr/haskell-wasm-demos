@@ -3,8 +3,8 @@
 -- Usage: check-sgp4 FILE     (sgp4.txt from src/export_check.py)
 module Main (main) where
 
-import Orbit.Sgp4
-import Orbit.Tle
+import Space.Sgp4
+import Space.Tle
 import System.Environment (getArgs)
 import Text.Printf (printf)
 

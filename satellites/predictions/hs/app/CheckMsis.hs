@@ -12,12 +12,11 @@ module Main (main) where
 
 import Control.Exception (evaluate)
 import Data.List (sort)
-import Orbit.Density.Msis
-import Orbit.Parse (table)
-import Orbit.Place (Moment (..))
-import qualified Orbit.Place as Place
-import Orbit.Vec (V3 (..))
+import Predictions.Density.Msis
+import Table.Text (table)
+import Geometry.Vector (V3 (..))
 import System.CPUTime (getCPUTime)
+import qualified Time
 import System.Environment (getArgs)
 import Text.Printf (printf)
 
@@ -57,7 +56,7 @@ report name ds = case drop (length ds `div` 2) (sort ds) of
 -- | One line of the file: the model's input and Orekit's density.
 point :: Double -> [Double] -> [(Input, Double)]
 point ut1 (day : sec : x : y : z : sx : sy : sz : la : lo : h : rho : _ : _ : flux : fluxMean : rest) =
-  [(Input { dayOfYear = Place.dayOfYear (Moment (round day + over) 0)
+  [(Input { dayOfYear = Time.dayOfYear (Time.fromModifiedJulianDay (round day + over))
           , secondOfDay = s - 86400 * fromIntegral over
           , latitude = la, longitude = lo, height = h
           , localTime = apparentTime (V3 sx sy sz) (V3 x y z)

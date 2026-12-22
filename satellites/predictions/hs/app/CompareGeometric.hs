@@ -5,14 +5,15 @@ module Main (main) where
 
 import Control.Exception (evaluate)
 import Control.Monad (forM_, when)
-import Orbit.Case
-import qualified Orbit.Force as F
-import Orbit.Geometric
-import Orbit.GeometricForce
-import Orbit.Gravity (coeffsAt, hourly, byOrder)
-import qualified Orbit.Integrate as I
-import Orbit.Parse (table)
-import Orbit.Vec (V3 (..), norm, (^-^))
+import Predictions.Case
+import qualified Predictions.Force as F
+import Predictions.Geometric
+import Predictions.GeometricForce
+import Predictions.Gravity (coeffsAt, hourly, byOrder)
+import qualified Predictions.Motion as I
+import Table.Text (table)
+import Geometry.Vector (V3 (..), norm, (^-^))
+import Time (later, seconds)
 import System.CPUTime (getCPUTime)
 import System.Environment (getArgs)
 import Text.Printf (printf)
@@ -35,8 +36,8 @@ main = do
         , ("srp", sunlight (num "srp_p_ref" * num "srp_d_ref" ^ (2 :: Int) * perMass "srp_area" "cr")
                     (lighting (num "earth_a") (num "earth_f") (num "sun_radius")))
         , ("drag", drag (\w _ -> measured c (env c (time w)) (V3 0 0 0)) (perMass "area" "cd")) ]
-      exact = byOrder . coeffsAt (field c) . (epochTT c +)
-      cached = const (byOrder (hourly (field c) (epochTT c) (-90000) 700000 0))
+      exact = byOrder . coeffsAt (field c) . (\t -> later (seconds t) (epoch c))
+      cached = const (byOrder (hourly (field c) (epoch c) (seconds (-90000)) (seconds 700000) 0))
       world = fromEnv . env c
 
   printf "%s\n\n1. Forces against Orekit, largest relative difference\n" (title c)
@@ -60,7 +61,7 @@ main = do
   (p1, t1) <- timed (plainPath 60 1)
   (p2, t2) <- timed (to vec 60 1 begin)
   (p3, t3) <- timed (to spi (60 / a0) 1 begin)
-  printf "   vectors (Orbit.Force)             %6.2f s\n" t1
+  printf "   vectors (Predictions.Force)             %6.2f s\n" t1
   printf "   geometric algebra, r and v        %6.2f s, differs %.1e m\n" t2 (norm (p2 ^-^ p1))
   printf "   geometric algebra, spinor         %6.2f s, differs %.1e m\n" t3 (norm (p3 ^-^ p1))
 

@@ -1,10 +1,13 @@
 #!/bin/sh
-# Build the programs in app/ into build/, with the GHC in the haskell:9.12
-# image (only GHC's own packages are needed). Names, or all if none given.
-cd "$(dirname "$0")" && mkdir -p build &&
-docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/w -w /w haskell:9.12 sh -c '
-  [ $# -gt 0 ] || set -- $(cd app && ls *.hs | sed "s/\.hs//")
-  for name; do
-    mkdir -p build/$name
-    ghc -O2 -Wall -XGHC2021 -isrc app/$name.hs -outputdir build/$name -o build/$name.exe | grep -v "Compiling\|Linking\|^$"
-  done; true' sh "$@"
+# Build the libraries and the programs of the predictions with cabal and the
+# GHC in the haskell:9.12 image (only GHC's own packages are needed), run the
+# libraries' tests, and copy the programs to hs/build/ under their names
+# (evaluate, check-sgp4, ...). cabal keeps its files in _dev/cabal and
+# dist-newstyle/ at the top of the repository.
+cd "$(dirname "$0")/../../.." && mkdir -p satellites/predictions/hs/build &&
+docker run --rm -u "$(id -u):$(id -g)" -e CABAL_DIR=/w/_dev/cabal -v "$PWD":/w -w /w haskell:9.12 sh -c '
+  cabal build all --offline -v0 &&
+  for t in $(cabal list-bin all:tests --offline 2>/dev/null); do $t || exit 1; done &&
+  for e in $(sed -n "s/^executable *//p" satellites/predictions/hs/predictions.cabal); do
+    cp "$(cabal list-bin exe:$e --offline)" satellites/predictions/hs/build/$e || exit 1
+  done'

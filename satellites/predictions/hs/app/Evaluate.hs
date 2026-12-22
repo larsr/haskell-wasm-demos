@@ -15,15 +15,15 @@ module Main (main) where
 import Control.Monad (forM_, unless)
 import Data.List (isPrefixOf)
 import Data.Maybe (isJust)
-import Orbit.Atmosphere
-import Orbit.Case
-import Orbit.Compare (rtn)
-import Orbit.Fit
-import Orbit.Force
-import Orbit.Integrate
-import Orbit.SolarIndices (readSolarIndices)
-import Orbit.Vec
-import Orbit.Weather (readWeather)
+import Predictions.Atmosphere
+import Predictions.Case
+import Predictions.Compare (rtn)
+import Numerics.Fit
+import Predictions.Force
+import Predictions.Motion
+import Predictions.SolarIndices (readSolarIndices)
+import Geometry.Vector
+import Predictions.Weather (readWeather)
 import System.Directory (doesFileExist, renameFile)
 import System.Environment (getArgs, lookupEnv)
 import System.IO (IOMode (..), withFile)
@@ -62,7 +62,7 @@ evaluate :: (String -> Bool) -> Case -> [(String, Model)] -> [(String, Model)] -
 evaluate chosen c actual forecast =
   [ (name, cd, rms, errors) | (name, air') <- methods, chosen name, let (cd, rms, errors) = run air' ]
   where
-    onThis = onOrbit (constant c "earth_a") (constant c "earth_f") (epochTT c)
+    onThis = onOrbit (constant c "earth_a") (constant c "earth_f") (epoch c)
     methods =
       [ (n ++ "_act", Just (onThis m)) | (n, m) <- actual ]
       ++ [ (n ++ "_fc", Just (onThis m)) | (n, m) <- forecast, n /= "msis3h" ] -- a forecast has no 3-hour values

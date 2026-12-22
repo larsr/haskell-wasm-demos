@@ -1,0 +1,12 @@
+cabal-version:      3.0
+name:               lib-table
+version:            0.1.0.0
+synopsis:           Reading tables of numbers from text
+build-type:         Simple
+
+library
+    default-language: GHC2021
+    ghc-options:      -O2 -Wall
+    hs-source-dirs:   src
+    exposed-modules:  Table.Text
+    build-depends:    base, bytestring

@@ -1,0 +1,12 @@
+cabal-version:      3.0
+name:               lib-space
+version:            0.1.0.0
+synopsis:           Satellites and the Earth: orbital elements, SGP4, the Sun
+build-type:         Simple
+
+library
+    default-language: GHC2021
+    ghc-options:      -O2 -Wall
+    hs-source-dirs:   src
+    exposed-modules:  Space.Sgp4, Space.Tle, Space.Sun, Space.Frame
+    build-depends:    base, lib-time, lib-geometry

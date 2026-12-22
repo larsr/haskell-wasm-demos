@@ -1,0 +1,20 @@
+cabal-version:      3.0
+name:               lib-time
+version:            0.1.0.0
+synopsis:           Instants, durations, the calendar and time scales
+build-type:         Simple
+
+library
+    default-language: GHC2021
+    ghc-options:      -O2 -Wall
+    hs-source-dirs:   src
+    exposed-modules:  Time
+    build-depends:    base
+
+test-suite test
+    type:             exitcode-stdio-1.0
+    default-language: GHC2021
+    ghc-options:      -Wall
+    hs-source-dirs:   test
+    main-is:          Test.hs
+    build-depends:    base, lib-time

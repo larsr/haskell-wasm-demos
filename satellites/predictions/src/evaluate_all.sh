@@ -12,4 +12,4 @@ while [ "$(date -d $c +%s)" -lt "$(date -d 2026-07-20 +%s)" ]; do
     python src/export_cases.py GRACEFO-1,Swarm-1,Swarm-2 $c 2>&1 | grep -v "^WARNING" >> out/export.log
   ls -d cases/$c/*/ | sed 's:/$::'
   c=$next
-done | xargs -P ${JOBS:-3} -L 1 hs/build/Evaluate.exe data/sw data/gravity/eigen-6s.gfc out/hs >> out/evaluate.log 2>&1
+done | xargs -P ${JOBS:-3} -L 1 hs/build/evaluate data/sw data/gravity/eigen-6s.gfc out/hs >> out/evaluate.log 2>&1

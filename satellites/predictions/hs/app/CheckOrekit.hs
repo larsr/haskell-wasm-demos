@@ -10,14 +10,15 @@
 module Main (main) where
 
 import Control.Monad (forM_, when)
-import Orbit.Case
-import Orbit.Compare
-import Orbit.Fit
-import Orbit.Force
-import Orbit.Gravity
-import Orbit.Integrate
-import Orbit.Parse
-import Orbit.Vec
+import Predictions.Case
+import Predictions.Compare
+import Numerics.Fit
+import Predictions.Force
+import Predictions.Gravity
+import Predictions.Motion
+import Table.Text
+import Geometry.Vector
+import Time (later, seconds)
 import System.Environment (getArgs)
 import Text.Printf (printf)
 
@@ -45,7 +46,7 @@ checkCoefficients c rows =
     (length diffs) (maximum diffs)
   where
     diffs = [ max (abs (x - x')) (abs (y - y')) | [n, m, x, y] <- rows
-            , let (x', y') = normalised (field c) (epochTT c) (round n, round m) ]
+            , let (x', y') = normalised (field c) (epoch c) (round n, round m) ]
 
 checkForces :: Case -> [[Double]] -> IO ()
 checkForces c rows = do
@@ -59,7 +60,7 @@ checkForces c rows = do
   putStrLn ""
   where
     -- Orekit works the coefficients out at every moment, not once an hour
-    exact = (forces c) { field40 = gravity (coeffsAt (field c) . (epochTT c +)) }
+    exact = (forces c) { field40 = gravity (coeffsAt (field c) . (\t -> later (seconds t) (epoch c))) }
 
 -- | Predictions at 0, 60, 120, ... seconds for 7 days.
 predict :: Case -> Double -> Double -> State -> [State]

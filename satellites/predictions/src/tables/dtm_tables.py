@@ -17,12 +17,12 @@ assert [n for n, _ in rows] == list(range(1, 94))
 print('''{-# LANGUAGE OverloadedStrings #-}
 
 -- | The coefficients of DTM2000 (Bruinsma, Thuillier and Barlier, 2003),
--- for "Orbit.Density.Dtm". Made by a script from the file dtm_2000.txt that
+-- for "Predictions.Density.Dtm". Made by a script from the file dtm_2000.txt that
 -- comes with Orekit (Apache License 2.0); do not edit by hand.
 --
 -- Left out: the uncertainties, and the column for atomic nitrogen, which
 -- is zero all the way down.
-module Orbit.Density.DtmTables
+module Predictions.Density.DtmTables
   ( Column
   , tempInf, temp120, slope120
   , hydrogen, helium, oxygen, nitrogen2, oxygen2
@@ -30,7 +30,7 @@ module Orbit.Density.DtmTables
 
 import Data.Array.Unboxed (UArray, listArray)
 import qualified Data.ByteString.Char8 as B
-import Orbit.Parse (number)
+import Table.Text (number)
 
 -- | The coefficients of one quantity, numbered from 1 as in the paper and
 -- in the original Fortran.

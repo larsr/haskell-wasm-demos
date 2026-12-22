@@ -1,0 +1,91 @@
+cabal-version:      2.4
+name:               predictions
+version:            0.1.0.0
+synopsis:           How well satellite positions can be predicted: forces, integration, checks
+build-type:         Simple
+
+common shared
+    default-language: GHC2021
+    ghc-options:      -O2 -Wall
+    build-depends:    base, array, bytestring, containers,
+                      lib-time, lib-geometry, lib-numerics, lib-table, lib-space
+
+-- Only packages that come with GHC.
+library
+    import:           shared
+    hs-source-dirs:   src
+    exposed-modules:  Predictions.Gravity,
+                      Predictions.Env, Predictions.Force, Predictions.Motion, Predictions.Compare,
+                      Predictions.Case, Predictions.Weather, Predictions.SolarIndices,
+                      Predictions.Atmosphere, Predictions.Measured,
+                      Predictions.Density.Msis, Predictions.Density.MsisTables,
+                      Predictions.Density.Dtm, Predictions.Density.DtmTables,
+                      Predictions.Density.Jb2008, Predictions.Density.Simple,
+                      Predictions.Geometric, Predictions.GeometricForce
+    build-depends:    directory
+
+-- Compares every part with Orekit (see src/export_check.py).
+executable check-orekit
+    import:           shared
+    hs-source-dirs:   app
+    main-is:          CheckOrekit.hs
+    build-depends:    predictions
+
+executable check-sgp4
+    import:           shared
+    hs-source-dirs:   app
+    main-is:          CheckSgp4.hs
+    build-depends:    predictions
+
+-- What happens when one force is left out.
+executable contributions
+    import:           shared
+    hs-source-dirs:   app
+    main-is:          Contributions.hs
+    build-depends:    predictions
+
+-- Each density model against Orekit's (reference from src/export_density.py).
+executable check-msis
+    import:           shared
+    hs-source-dirs:   app
+    main-is:          CheckMsis.hs
+    build-depends:    predictions
+
+executable check-dtm
+    import:           shared
+    hs-source-dirs:   app
+    main-is:          CheckDtm.hs
+    build-depends:    predictions
+
+executable check-jb2008
+    import:           shared
+    hs-source-dirs:   app
+    main-is:          CheckJb2008.hs
+    build-depends:    predictions
+
+-- Our own density model: fitting it, and comparing all models with measurements.
+executable fit-density
+    import:           shared
+    hs-source-dirs:   app
+    main-is:          FitDensity.hs
+    build-depends:    predictions
+
+executable score-density
+    import:           shared
+    hs-source-dirs:   app
+    main-is:          ScoreDensity.hs
+    build-depends:    predictions
+
+-- Week-long predictions with every model, against the precise orbits.
+executable evaluate
+    import:           shared
+    hs-source-dirs:   app
+    main-is:          Evaluate.hs
+    build-depends:    predictions, directory
+
+-- The forces in geometric algebra against those with vectors.
+executable compare-geometric
+    import:           shared
+    hs-source-dirs:   app
+    main-is:          CompareGeometric.hs
+    build-depends:    predictions

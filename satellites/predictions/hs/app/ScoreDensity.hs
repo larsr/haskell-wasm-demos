@@ -13,13 +13,14 @@ module Main (main) where
 
 import Control.Monad (forM_)
 import qualified Data.Map.Strict as M
-import Orbit.Atmosphere
-import Orbit.Measured
-import Orbit.Place
-import Orbit.SolarIndices (readSolarIndices)
-import Orbit.Vec
-import Orbit.Weather
+import Predictions.Atmosphere
+import Predictions.Measured
+import Geometry.Ellipsoid
+import Predictions.SolarIndices (readSolarIndices)
+import Geometry.Vector
+import Predictions.Weather
 import System.Environment (getArgs)
+import Time (UtcTime (..), fromModifiedJulianDay, modifiedJulianDay)
 import Text.Printf (printf)
 
 main :: IO ()
@@ -35,12 +36,12 @@ main = do
         let pairs = [ (p, model (hereOf p)) | p <- points ]
             logs = [ log (m / rho p) | (p, m) <- pairs ]
             byDay = M.fromListWith (\(a, b, n) (c, d, k) -> (a + c, b + d, n + k))
-                      [ (mjd (when' p), (m, rho p, 1 :: Int)) | (p, m) <- pairs ]
+                      [ (modifiedJulianDay (utcDay (when' p)), (m, rho p, 1 :: Int)) | (p, m) <- pairs ]
             most = maximum [ n | (_, _, n) <- M.elems byDay ]
             off = M.map (\(m, r, _) -> log (m / r)) (M.filter (\(_, _, n) -> 10 * n >= 9 * most) byDay)
             changes = [ (d, b - a) | (d, b) <- M.toList off, Just a <- [M.lookup (d - 1) off] ]
             stormy = [ c | (d, c) <- changes, apDay d >= 48 ]
-            apDay d = case apHistory w (Moment d 43200) of { a : _ -> a; [] -> 0 }
+            apDay d = case apHistory w (UtcTime (fromModifiedJulianDay d) 43200) of { a : _ -> a; [] -> 0 }
         printf "%-8s %+7.0f%% %8.3f %8.3f %8.3f (%d of %d days)\n" name (100 * (exp (mean logs) - 1)) (spread logs)
           (rms (map snd changes)) (rms stormy) (length stormy) (length changes)
     _ -> putStrLn "usage: score-density WEATHER SOLFSMY DTCFILE FIRST LAST EVERY FILE"

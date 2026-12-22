@@ -6,11 +6,12 @@
 module Main (main) where
 
 import Control.Monad (forM_)
-import Orbit.Case
-import Orbit.Force
-import Orbit.Gravity
-import Orbit.Integrate
-import Orbit.Vec
+import Predictions.Case
+import Predictions.Force
+import Predictions.Gravity
+import Predictions.Motion
+import Geometry.Vector
+import Time (seconds)
 import System.Environment (getArgs)
 import Text.Printf (printf)
 
@@ -22,7 +23,7 @@ main = do
     _ -> error "usage: contributions DIR GRAVITY-FILE"
   let full = forces c
       none _ _ = zero
-      upTo n = full { field40 = gravity (hourly (field c) { maxDegree = n } (epochTT c) (-90000) 700000) }
+      upTo n = full { field40 = gravity (hourly (field c) { maxDegree = n } (epoch c) (seconds (-90000)) (seconds 700000)) }
       path fs = map (pos . snd) (propagate (extrapolated 4) 60 (env c) (total (map snd (allForces fs (orekitCd c)))) (orekitStart c))
       reference = path full
       variants =

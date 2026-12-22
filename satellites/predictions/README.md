@@ -108,7 +108,7 @@ of the fit and the predicted time.
 
 `hs/` is a separate implementation of the same physics, using only packages
 that come with GHC. A force is a function from the moment and the satellite's
-state to an acceleration (`Orbit.Force`), so an improved model is another
+state to an acceleration (`Predictions.Force`), so an improved model is another
 function of the same type. `hs/build.sh` builds it, and:
 
 - `CheckOrekit` compares every force, a 7-day prediction and the fit with Orekit;
@@ -120,14 +120,14 @@ the Earth's orientation and the Sun's and Moon's positions.
 
 The density models are in `hs/src/Orbit/Density/`: NRLMSISE-00, DTM2000 and
 JB2008, ported from Orekit and equal to it to about 1e-13, and `Simple`, our
-own with 16 coefficients. `Orbit.Atmosphere` puts them behind one type.
+own with 16 coefficients. `Predictions.Atmosphere` puts them behind one type.
 
 - `CheckMsis`, `CheckDtm`, `CheckJb2008` compare with `check/density/orekit.txt`
   (from `src/export_density.py`; UT1 - UTC for each line in `ut1.txt`);
 - `FitDensity` fits our own model, `ScoreDensity` compares all with measured densities;
 - `Evaluate` makes week-long predictions with every model and compares with the truth;
 - `CompareGeometric` compares the forces in geometric algebra
-  (`Orbit.Geometric`, `Orbit.GeometricForce`) with the vector version.
+  (`Predictions.Geometric`, `Predictions.GeometricForce`) with the vector version.
 
 ## Years, and which may be used for what
 

@@ -1,3 +1,5 @@
+{-# LANGUAGE ViewPatterns #-}
+
 -- | Checks our JB2008 density, and the solar and storm indices it uses,
 -- against Orekit's.
 --
@@ -8,11 +10,12 @@ module Main (main) where
 import Control.Exception (evaluate)
 import Control.Monad (forM_, unless)
 import Data.List (partition, sort)
-import Orbit.Density.Jb2008
-import Orbit.Parse (table)
-import Orbit.Place (Moment (..), Place (..), geodetic)
-import Orbit.SolarIndices
-import Orbit.Vec (V3 (..))
+import Predictions.Density.Jb2008
+import Table.Text (table)
+import Geometry.Ellipsoid (Place (..), geodetic)
+import Time (UtcTime (..), fromModifiedJulianDay, modifiedJulianDay)
+import Predictions.SolarIndices
+import Geometry.Vector (V3 (..))
 import System.CPUTime (getCPUTime)
 import System.Environment (getArgs)
 import Text.Printf (printf)
@@ -26,7 +29,7 @@ point row = case row of
   day : sec : x : y : z : sx : sy : sz : _lat : _lon : _h : _msis : _dtm : rho : rest
     | [a, b, c, d, e, f, g, h, i] <- drop 13 rest ->
         let sun = onEarth (V3 sx sy sz)
-        in Just (Point (Input (Moment (round day) sec) (onEarth (V3 x y z)) (longitude sun) (latitude sun)
+        in Just (Point (Input (UtcTime (fromModifiedJulianDay (round day)) sec) (onEarth (V3 x y z)) (longitude sun) (latitude sun)
                               (Indices a b c d e f g h i)) rho)
   _ -> Nothing
   where onEarth = geodetic 6378136.6 (1 / 298.25642) -- the IERS 2010 ellipsoid
@@ -62,8 +65,8 @@ columns =
 -- | Where Orekit's days of 86400 s miss a leap second (see 'indicesAt'). In
 -- the years of the reference these came at the ends of MJD 57203 (June 2015)
 -- and 57753 (December 2016).
-leapShifted :: Moment -> Bool
-leapShifted (Moment day _) = (day >= 57203 && day <= 57387) || (day >= 57753 && day <= 57759)
+leapShifted :: UtcTime -> Bool
+leapShifted (UtcTime (modifiedJulianDay -> day) _) = (day >= 57203 && day <= 57387) || (day >= 57753 && day <= 57759)
 
 -- | Relative differences in density, by height.
 densities :: String -> [Point] -> IO ()

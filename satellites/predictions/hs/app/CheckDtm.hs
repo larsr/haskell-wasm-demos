@@ -7,18 +7,19 @@ module Main (main) where
 import Control.Exception (evaluate)
 import Control.Monad (forM_)
 import Data.List (partition, sort, transpose)
-import Orbit.Density.Dtm
-import Orbit.Parse (table)
-import Orbit.Place
-import Orbit.Vec (V3 (..))
-import Orbit.Weather
+import Predictions.Density.Dtm
+import Table.Text (table)
+import Geometry.Ellipsoid
+import Geometry.Vector (V3 (..))
+import Predictions.Weather
 import System.CPUTime (getCPUTime)
 import System.Environment (getArgs)
+import Time (UtcTime (..), dayOfYear, fromModifiedJulianDay, modifiedJulianDay)
 import Text.Printf (printf)
 
 -- | One line of the reference: where and when, and Orekit's answers.
 data Point = Point
-  { moment :: Moment
+  { moment :: UtcTime
   , position, sunAt :: V3
   , at :: Place
   , rho :: Double
@@ -27,7 +28,7 @@ data Point = Point
 
 point :: [Double] -> Point
 point (d : s : x : y : z : sx : sy : sz : lat : lon : h : _msis : dtm : _jb : rest) =
-  Point (Moment (round d) s) (V3 x y z) (V3 sx sy sz) (Place lat lon h) dtm (take 13 rest)
+  Point (UtcTime (fromModifiedJulianDay (round d)) s) (V3 x y z) (V3 sx sy sz) (Place lat lon h) dtm (take 13 rest)
 point _ = error "the reference has too few columns"
 
 names :: [String]
@@ -35,7 +36,7 @@ names = ["F10.7 day before", "F10.7 81-day mean"]
      ++ [ "ap " ++ n | n <- ["day", "now", "-3 h", "-6 h", "-9 h", "-12..33 h", "-36..57 h"] ]
      ++ ["F10.7 now", "F10.7 mean (DTM)", "Kp now", "Kp day"]
 
-ours :: Weather -> Moment -> [Double]
+ours :: Weather -> UtcTime -> [Double]
 ours w m = [fluxYesterday w m, fluxMean w m] ++ apHistory w m ++ [fluxNow w m, fluxMean w m, kpNow w m, kpToday w m]
 
 main :: IO ()
@@ -46,10 +47,10 @@ main = do
       points <- map point <$> table reference
       w <- timed "Reading the weather file" 1e3 "ms" 1 (readWeather sw >>= \w -> w <$ evaluate (covers w))
       -- Orekit spreads the step between two days' F10.7 over 86401 s when there
-      -- is a leap second, and we do not (see 'between' in Orbit.Weather)
-      let (leap, normal) = partition ((`elem` [57203, 57753]) . mjd . moment) points
+      -- is a leap second, and we do not (see 'between' in Predictions.Weather)
+      let (leap, normal) = partition ((`elem` [57203, 57753]) . modifiedJulianDay . utcDay . moment) points
           given p = case drop 9 (weather p) of
-            [f, fm, k, kd] -> Input (dayOfYear (moment p)) (at p) (localTime (sunAt p) (position p)) f fm k kd
+            [f, fm, k, kd] -> Input (dayOfYear (utcDay (moment p))) (at p) (localTime (sunAt p) (position p)) f fm k kd
             _ -> error "the reference has too few columns"
           own p = input w (moment p) (at p) (localTime (sunAt p) (position p))
           placed p = (own p) { place = geodetic 6378136.6 (1 / 298.25642) (position p) } -- IERS 2010

@@ -4,10 +4,10 @@
 --   Uses every EVERY-th point with FIRST <= MJD < LAST.
 module Main (main) where
 
-import Orbit.Density.Simple
-import Orbit.Fit (gaussNewton)
-import Orbit.Measured
-import Orbit.Weather (readWeather)
+import Predictions.Density.Simple
+import Numerics.Fit (gaussNewton)
+import Predictions.Measured
+import Predictions.Weather (readWeather)
 import System.Environment (getArgs)
 import Text.Printf (printf)
 
